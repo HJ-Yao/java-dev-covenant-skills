@@ -4,7 +4,7 @@
 
 **条件**：业务需要 ES 的检索、聚合或独立查询副本。
 
-infrastructure.config 装配客户端与连接，infrastructure.component.elasticsearch 保存实际自建的通用技术操作。业务索引文档、mapping、查询 DSL 和同步映射归对应 adapter.repository 或 adapter.port 适配。契约使用业务术语，不暴露 ES 客户端类型。
+infrastructure.config 装配客户端与连接，infrastructure.component.elasticsearch 保存实际自建的通用技术操作。业务索引文档、mapping、查询 DSL 和同步映射归对应 adapter.<context>.repository 或 adapter.<context>.port 适配。契约使用业务术语，不暴露 ES 客户端类型。
 
 case 不构造 DSL，domain 不带 ES 注解。业务搜索条件可以是领域 Query，文档是技术模型，不复用为聚合。
 

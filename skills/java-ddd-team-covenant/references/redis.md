@@ -4,7 +4,7 @@
 
 **执行**：infrastructure.config 装配客户端及连接生命周期，infrastructure.component.redis 承担实际需要的通用技术操作，业务缓存与存储适配归对应 adapter；普通 key/value、Hash key/value 的序列化明确一致。
 
-Key 前缀和生命周期登记执行[中心资源字典](resource-management.md#res-001中心资源字典)，需要动态生成的完整 Key 由 `infrastructure.component.redis.key.<Purpose>RedisKeyBuilder` 生成，完全由外部配置提供的固定 Key 直接复用既有绑定。生成器与写入 TTL 的分工执行 [RES-003](resource-management.md#res-003生成器与配置来源)。
+Key 前缀和生命周期登记执行[中心资源字典](resource-management.md#res-001中心资源字典)，需要动态生成的完整 Key 由 `infrastructure.component.redis.key.<Context>RedisKeyBuilder` 生成，同一业务的不同 Key 使用具名方法，不按每个 Key 建类；完全由外部配置提供的固定 Key 直接复用既有绑定。生成器与写入 TTL 的分工执行 [RES-003](resource-management.md#res-003生成器与配置来源)。
 
 | 用途 | 必须确定 |
 | --- | --- |

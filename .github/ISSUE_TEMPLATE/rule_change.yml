@@ -1,0 +1,48 @@
+# 规则讨论模板名称。
+name: "规则变更"
+# 说明适用讨论类型。
+description: "讨论团队约定的新增、替换或删除。"
+# 标题保留可检索的讨论前缀。
+title: "[规则] "
+# 按动机与判定条件收集提案。
+body:
+  # 收集实际问题与已有规则。
+  - type: textarea
+    # 字段稳定标识。
+    id: motivation
+    # 表单文案。
+    attributes:
+      # 字段名称。
+      label: "问题场景与现有规则"
+      # 优先具体行为而非笼统风格。
+      description: "说明已有规则无法决定什么，以及实际维护影响。"
+    # 动机为必要信息。
+    validations:
+      # 要求填写问题。
+      required: true
+  # 收集明确的目标判定条件。
+  - type: textarea
+    # 字段稳定标识。
+    id: proposal
+    # 表单文案。
+    attributes:
+      # 字段名称。
+      label: "建议规则与成立条件"
+      # 区分团队选择和外部来源。
+      description: "给出边界、命名、位置与调用路径；引用来源时说明哪些是本仓库选择。"
+    # 判定规则为必要信息。
+    validations:
+      # 要求填写提案。
+      required: true
+  # 收集迁移与验收。
+  - type: textarea
+    # 字段稳定标识。
+    id: verification
+    # 表单文案。
+    attributes:
+      # 字段名称。
+      label: "兼容影响与验证方式"
+    # 验收为必要信息。
+    validations:
+      # 要求填写影响与验证。
+      required: true

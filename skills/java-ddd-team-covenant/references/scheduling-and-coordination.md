@@ -2,7 +2,7 @@
 
 ## JOB-001：XXL-JOB 接入
 
-**条件**：项目使用 XXL-JOB。infrastructure.config 优先复用自动配置及既有装配，提供执行器、认证、地址和日志生命周期。业务入口为 `trigger.job.<context>.XxxJob`，通过 case 执行业务。
+**条件**：项目使用 XXL-JOB。trigger.job.config 优先复用自动配置及既有装配，负责执行器、认证、地址、Handler 发现和日志生命周期；自有属性归 trigger.job.config.property。业务入口为 `trigger.job.<context>.XxxJob`，通过 case 执行业务。不因调度入口配置位于 trigger 而改变 JOB-005 的纯技术恢复实现归属。
 
 每个任务明确：Handler 唯一名称、参数格式、执行身份、时区、调度表达式、路由、分片、阻塞、超时、失败重试、批次、断点、结果报告、权限和告警。
 
@@ -35,9 +35,9 @@ case 复用领域规则，Job 不重写过期、取消资格或额度判断。�
 
 纯技术 XXL-JOB Handler 归 `infrastructure.component.<technology>.<Purpose>Job`，例如 RabbitMQ Outbox 补发的 `OutboxRetryJob`。先检查已有恢复组件，已有类能够承担 Handler 时在原类注册方法。仅缺少调度接入职责时增加 Handler，不再增加一层只转发的恢复服务或假业务 case/Port。
 
-调用链为 XXL-JOB → 所属 component 的 Handler/恢复能力 → 技术 DAO、既有发送与确认组件 → 条件更新技术状态。Handler 使用当前版本受支持的 XXL-JOB API，向调度器报告完成、部分失败或失败。infrastructure.config 负责执行器及本模块装配，app 扫描或导入。Handler 不反向依赖 trigger 或 case。
+调用链为 XXL-JOB → 所属 component 的 Handler/恢复能力 → 技术 DAO、既有发送与确认组件 → 条件更新技术状态。Handler 使用当前版本受支持的 XXL-JOB API，向调度器报告完成、部分失败或失败。trigger.job.config 负责执行器及框架 Handler 发现，infrastructure.config 装配本模块恢复能力，app 扫描或导入。框架发现已注册 Handler，不让 trigger 为注册导入 infrastructure 类型；Handler 不反向依赖 trigger 或 case。
 
-Outbox 技术 DAO 及 PO/Param 放既有 infrastructure.dao.outbox 等技术存储包。恢复组件可以引用这些本模块的技术存储类型，不引用领域模型或业务 DAO 的领域只读结果。扫描和抢占使用有界批次、短事务及持有者/版本条件，MQ 网络发送在数据库事务外完成。重试、确认未知、耗尽及人工恢复执行 MSG-003 至 MSG-005。
+Outbox 技术 Mapper、PO、Param 分别归 infrastructure.dao.outbox.mapper、infrastructure.dao.outbox.po、infrastructure.dao.outbox.param；PO 仍按真实或逻辑表名执行 DB-002。恢复组件可以引用这些本模块的技术存储类型，不引用领域模型或业务 DAO 的领域只读结果。扫描和抢占使用有界批次、短事务及持有者/版本条件，MQ 网络发送在数据库事务外完成。重试、确认未知、耗尽及人工恢复执行 MSG-003 至 MSG-005。
 
 任务包含业务规则或业务状态变化时，使用 trigger.job → case 的业务调度路径。一个混合任务分别通过已确定的业务与技术入口执行，不让技术 Handler 直接调用领域对象判断业务资格。
 
@@ -65,7 +65,7 @@ infrastructure.config 配置连接、会话、重试、认证/ACL、路径命名
 
 回调线程不执行长业务；使用有界执行器并跟踪取消和失败。锁等待、释放和客户端关闭属于明确生命周期，释放只针对自己拥有的资格。
 
-infrastructure 的连接回调只维护技术状态与资格，不反向依赖 case。确需触发独立业务用例时，由 trigger 的对应监听适配承接通知并调用 case，app 装配订阅关系；通知丢失的恢复要求另行设计，不能把进程内回调当作可靠队列。
+infrastructure 的连接回调只维护技术状态与资格，不反向依赖 case。确需触发独立业务用例时，由 trigger 的对应监听适配承接通知并调用 case，按 CFG-001 注册订阅关系；通知丢失的恢复要求另行设计，不能把进程内回调当作可靠队列。
 
 ## ZK-003：验证
 

@@ -1,0 +1,48 @@
+# 问题模板名称。
+name: "缺陷反馈"
+# 说明适用反馈类型。
+description: "报告 skill 导致的错误决策或生成结果。"
+# 标题保留可检索的缺陷前缀。
+title: "[缺陷] "
+# 按复现与结果收集必要信息。
+body:
+  # 收集使用版本及必要环境。
+  - type: textarea
+    # 字段稳定标识。
+    id: context
+    # 表单文案。
+    attributes:
+      # 字段名称。
+      label: "Skill 版本与必要环境"
+      # 仅要求影响复现的条件。
+      description: "填写提交或标签、客户端及涉及的技术版本，不提供凭据。"
+    # 必填才能判断适用规则。
+    validations:
+      # 要求填写上下文。
+      required: true
+  # 收集可复现的任务。
+  - type: textarea
+    # 字段稳定标识。
+    id: reproduction
+    # 表单文案。
+    attributes:
+      # 字段名称。
+      label: "最小复现"
+      # 使用通用输入避免引入项目专属信息。
+      description: "提供原始任务、相关基线和最小片段；无需公开完整测试仓库。"
+    # 复现为必要信息。
+    validations:
+      # 要求提供复现。
+      required: true
+  # 对比实际与期望行为。
+  - type: textarea
+    # 字段稳定标识。
+    id: result
+    # 表单文案。
+    attributes:
+      # 字段名称。
+      label: "实际结果、期望结果及规则编号"
+    # 对比结果为必要信息。
+    validations:
+      # 要求描述差异。
+      required: true

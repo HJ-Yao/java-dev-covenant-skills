@@ -42,23 +42,27 @@
 | 复合内部写输入 | `<BusinessAction>Command` | 多个相关业务值表达执行意图 |
 | 复合内部读输入 | `<BusinessPurpose>Query` | 多个相关业务查询条件 |
 | 聚合/实体/值对象 | `<Concept>Aggregate`、`<Concept>Entity`、`<Concept>VO` | 已完成对应建模 |
-| 领域服务 | `<Capability>Service` | 无法归属对象的规则 |
+| 领域服务接口/实现 | `I<Capability>DomainService`、`<Capability>Service` | 无法归属对象的规则，分别位于 service、service.impl |
+| 领域事件 | `<Object><CompletedAction>DomainEvent` | 已发生且需要关注的领域事实 |
 | 仓储契约/实现 | `I<Concept>Repository`、`<Concept>Repository` | 实际持久化或查询需求 |
 | 外部能力契约/实现 | `I<Capability>Port`、`<Capability>Port` | 需要语义隔离 |
-| 自定义客户端 | `<Provider>Client` | 有 SDK 未提供的签名、协议会话或跨适配器调用流程，见 CLOUD-001 |
-| 数据访问/映射 | `I<Concept>Dao`、`<Concept>PO` | 实际数据库访问 |
+| 自定义客户端 | 接口 `I<Provider>Client`，具体类 `<Provider>Client` | 有 SDK 未提供的签名、协议会话或跨适配器调用流程，见 CLOUD-001 |
+| 数据访问/映射 | `I<Concept>Mapper`、`<TableConcept>PO` | 实际数据库访问；PO 按 DB-002 从表名推导 |
 | 数据库参数 | `<Purpose>SelectParam`、`<Purpose>UpdateParam`、`<Purpose>DeleteParam` | 满足 DB-004，已有参数不能表达同一语义 |
 | MQ 业务消费 | `<MessagePurpose>Consumer` | 消息业务入口 |
-| 独立技术监听器 | `<TechnicalEvent>Listener` | 确需独立订阅、生命周期或状态职责，既有组件的原生回调不能直接承担 |
+| 非 MQ 业务监听入口 | `<NotificationPurpose>Listener` | 实际通知需要触发 case，归 trigger 对应技术入口 |
+| 独立技术监听器 | `<TechnicalEvent>Listener` | 框架要求独立类型/具名 Bean、同一回调至少两处注册，或需独立维护状态/资源/生命周期；不以此限制业务入口 |
 | 业务调度入口 | `<BusinessAction>Job` | 调度器触发业务用例 |
-| Spring 配置 | `<Component>Configuration`、`<Component>Properties` | 装配/属性绑定 |
-| 自动装配 | `<Component>AutoConfiguration` | starter 自动装配 |
+| Spring 配置 | `<Component>Config`、`<Component>Properties` | 满足 CFG-001 的装配/属性绑定缺口 |
+| 自有 starter 装配 | `<Component>AutoConfig` | 实际提供 starter，使用框架支持的自动装配注册 |
 
 命名来自统一语言，避免泛化的 Common/Manager/Helper 掩盖职责。变量、参数和测试对象表达角色、来源或用途，使用完整 lowerCamelCase，不能只叫 `row`、`po`、`data`、`list` 等；外部固定协议绑定名不随意修改。改名同步修改 Javadoc、MyBatis 参数绑定、SQL 和测试。
 
-对外契约、Repository、Port、策略使用接口。普通 case 和领域服务新建时默认具体类；至少两种实际可替换实现存在时才提取内部接口。单元测试可测试性本身不要求每类增加接口。
+所有项目自定义接口以 `I` 开头，包括对外服务、Repository、Port、领域服务、策略、错误码和框架声明式客户端；不改第三方接口名。所有实现或覆写方法使用 `@Override`，不因简短而省略。
 
-存量项目已有 `I<Xxx>Case + <Xxx>CaseImpl` 决策时沿用，不能在普通需求中整批删除接口。框架 Client 接口按 `XxxClient` 命名，不为套接口前缀再加别名。
+case 默认具体类；只有存在至少两种实际可替换实现，或已明确的模块公开边界要求调用方按契约编译并隐藏实现时，才抽取 `IXxxCase`。说明实际调用方和隔离目标；仅为 Mock、统一外观或未来可能扩展不能成立。领域服务先满足 DDD-002 的创建条件，再建立 `IXxxDomainService` 与 `service.impl.XxxService`，不为每个 case 或聚合配一套领域服务。
+
+存量项目已有 `I<Xxx>Case + <Xxx>CaseImpl` 决策时，普通需求不整批删除接口；明确授权的重构范围执行 ARCH-001。项目自有框架 Client 接口按 `IXxxClient` 命名，不额外创建同义别名；第三方 SDK 自带类型名保持原样。
 
 ## OBJ-001：对象所有权
 
@@ -66,9 +70,10 @@
 | --- | --- |
 | 对外请求响应 | api |
 | 单领域能力的 Command/Query | `domain.<context>.model.command/query` |
-| 跨领域组合且无单领域拥有完整语义的输入/结果 | `usecase.<context>.<capability>.model.command/query/result` |
+| 跨领域组合且无单领域拥有完整语义的复合输入/结果 | `usecase.<workflow>.<capability>.model.command/query/result`；workflow 不是领域上下文 |
 | 领域行为结果或只读业务结果 | domain，按其含义建模 |
-| 数据库、ES、第三方 SDK 类型 | infrastructure |
+| 数据库、ES、出站调用的第三方 SDK 类型 | infrastructure |
+| 入站协议必需的 Servlet、RPC、broker 封装和确认句柄 | trigger 对应入口内部；不进入 case/domain 的字段、签名或模型 |
 | 数据库 SelectParam/UpdateParam/DeleteParam | `infrastructure.dao.<context>.param`，与 `po` 并列 |
 | 第三方消息的入站协议 | trigger 对应消费包 |
 | 需要独立表示的本服务对外消息传输结构 | infrastructure 的消息发布适配内部 |
@@ -101,10 +106,13 @@ DAO 的标量、集合、PO 与 Param 选择见 [DB-004](database.md#db-004dao-�
 
 ## OBJ-003：映射与查询模型
 
-- 对每个 HTTP 输入或输出单独判定，不计统一响应包装。标量可直接传递。只构造一个目标对象，各值均可直接赋值（getter、构造器、builder 或 setter），且无分支、循环、元素映射、解析、格式或单位转换、默认值处理时，复用已有同资源 Assembler；不存在则直接在 Controller 构造。字段数不影响判定。
-- HTTP 映射不满足上述直接赋值条件时，在 `trigger.http.assembler.<context>` 创建或扩展 `<Resource>Assembler`，Resource 与 Controller 资源名一致。Servlet 对象和认证框架对象由 Controller 解析，Assembler 只接收协议字段和已提取的值。用例内拆分嵌套的跨域输入或组合多个领域结果时，映射归该 usecase 的 assembler。
+- 对每个 HTTP 输入或输出单独判定，不计统一响应包装。标量可直接传递。只构造一个目标对象，各值均可直接赋值（getter、构造器、builder 或 setter），且无分支、循环、元素映射、解析、格式或单位转换、默认值处理时，复用已有同资源 HttpAssembler；不存在则直接在 Controller 构造。字段数不影响判定。
+- HTTP 映射不满足上述直接赋值条件时，在 `trigger.http.assembler.<context>` 创建或扩展具体类 `<Resource>HttpAssembler`；采用接口映射器时为 `I<Resource>HttpAssembler`，Resource 与 Controller 资源名一致。Servlet 对象和认证框架对象由 Controller 解析，Assembler 只接收协议字段和已提取的值。
+- 用例内部组合映射默认留在当前 case，私有方法执行 CODE-001；同一能力内至少两个 case 复用相同的上述非直接赋值映射规则时，才提取/扩展所属能力的 assembler，命名 `<Capability>CaseAssembler` 或接口 `I<Capability>CaseAssembler`。不能仅因跨域、构造多个对象或存在一段转换就增加类。领域调用与业务决策仍由 case/domain 承担，不移入映射器。不同协议或层级的映射职责不得因类名相同共享 Bean；检查实际组件名称与 MapStruct 生成实现的注册冲突。
 - 已采用 MapStruct 的项目在满足上述提取条件时使用现有映射体系，并检查未映射字段；不为每个 DTO 单独生成一个映射器。
-- 单个仓储使用的持久化映射留在仓储实现中。同一映射被至少两个仓储实现使用时提取或扩展共享转换组件。
+- 单个仓储使用的持久化映射留在仓储实现；是否抽取私有方法执行 CODE-001，不因转换步骤增加类型。多个仓储只有直接字段赋值时不强制提取。同一领域内至少两个仓储重复使用同一套分支、集合元素映射、解析、单位或存储编码转换、存储空值表达规则时，提取或扩展 `infrastructure.adapter.<context>.assembler.<Concept>Assembler`，不增加 converter/mapper/util 平行包。
+- 单个外部适配的协议映射留在 port 实现；同一领域内至少两个 port 适配重复使用同一套上述非直接赋值转换规则时，也提取到 adapter.<context>.assembler，供应商专属协议在名称中体现供应商。不同模型分别命名，不把整个领域全部协议塞进一个 Assembler；不按每个 PO、Repository、Port 自动创建 Assembler。
+- 提取的基础设施 Assembler 默认具体类，不创建单实现接口；已采用 MapStruct 时复用其映射体系，接口仍使用 I 前缀。HTTP、usecase 与基础设施分别执行本节对应门槛，不能把 HTTP 的单次非直接赋值规则套到每个仓储上。
 - Assembler 不执行计价、权限或状态迁移，不查询数据库以隐藏副作用。
 - 禁止 JSON 往返和反射批量复制替代语义映射。
 - 普通只读查询不为分层形式而加载完整聚合；有独立结构时建立只读结果，不作为可修改聚合。

@@ -83,12 +83,12 @@ cp -R "$skill_source" "$skill_target"
 $java-ddd-team-covenant
 只读规划。Redis starter 已支持连接地址和读取超时，本次只修改两个值。
 需要新增哪些 Java 类？请同时说明 Controller 业务字段封装门槛、
-框架参数是否计数、基础设施配置类的位置，并引用规则编号。
+框架参数是否计数、HTTP 入口与基础设施配置类各自的位置，并引用规则编号。
 ```
 
 Claude Code 使用相同请求，将第一行改为 `/java-ddd-team-covenant`。
 
-检查实际加载的是目标项目中的安装路径，能够读取 references，且回答体现无需新增配置/客户端类、框架参数不计入业务字段门槛、基础设施配置归 infrastructure.config。只识别名称但读不到参考文件时，检查工具的本地读取权限。
+检查实际加载的是目标项目中的安装路径，能够读取 references，且回答体现无需新增配置/客户端类、框架参数不计入业务字段门槛、HTTP 入口配置归 trigger.http.config、基础设施配置归 infrastructure.config。只识别名称但读不到参考文件时，检查工具的本地读取权限。
 
 ## 升级与回退
 
@@ -106,7 +106,13 @@ Claude Code 使用相同请求，将第一行改为 `/java-ddd-team-covenant`。
 - 业务条件缺失时列出缺项。
 - 讨论和审核任务输出方案或问题，实现、部署与推送遵循当前授权。
 - 中间件资源登记复用团队平台，没有平台时使用项目内资源字典。
-- 技术资源名称与生成器归所属 component，基础设施配置归 infrastructure.config。
+- 业务适配按 `infrastructure.adapter.<context>.assembler/port/repository` 组织，数据访问按 `infrastructure.dao.<context>.mapper/po/param` 组织。
+- MyBatis 接口使用 `IXxxMapper`；单表 PO 按真实或逻辑表名转换为大驼峰后追加 PO，例如 `user_` 对应 `UserPO`。
+- 技术资源名称与生成器归所属 component；入口配置归 trigger 对应协议，基础设施配置归 infrastructure.config，属性在各自 config.property。
+
+## 参与贡献
+
+问题反馈、规则讨论、分支和 PR 流程见 [贡献说明](CONTRIBUTING.md)。
 
 ## 许可证
 

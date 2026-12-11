@@ -31,6 +31,18 @@ MySQL 中是否需要版本列及何时必须匹配预期版本，统一执行 [
 
 Outbox 保存稳定 messageId、业务标识、协议版本、有效载荷、状态和恢复所需信息。发布成功按选定中间件确认语义推进，更新状态前崩溃导致重复发送由消费幂等处理。
 
+### 领域事件进入 Outbox 的默认路径
+
+仅需进程内通知的事实不自动写 Outbox。已选择 Outbox 且该事实必须可靠对外通知时，默认执行：
+
+1. case 加载聚合并调用业务行为；聚合产生不可变领域事件，记录本次待保存的事实，不接触 MQ、Outbox 或 Spring。
+2. case 调用该聚合的 Repository 保存；infrastructure 仓储实现开启或加入本地事务，保存业务数据，同时将本次需要可靠发布的事件映射为稳定消息记录，写入同库 Outbox。两项写入使用同一受管连接和事务管理器，任一失败全部回滚。
+3. case 不再调用 Publisher/Port 发送或登记同一事实；默认不为这条路径另建事件 Publisher 接口、Handler 或中转 DTO。单聚合事务仍由仓储负责；case 协调同库多仓储时先开启短事务，各仓储加入。
+4. 提交成功后，投递任务扫描 Outbox，通过既有 broker 发送能力发送，获得约定成功确认后条件更新投递状态。立即唤醒只缩短延迟，持久记录与恢复扫描负责崩溃恢复。投递任务归所属 component，XXL-JOB 入口执行 JOB-005。
+5. messageId 在同一事实重试期间稳定，Outbox 登记按消息身份防重复；不能同一事实每次保存都生成新 ID。提交失败不能丢弃待登记事实，聚合继续使用时仅在确认提交成功后清理待记录事件；回滚后重新执行业务必须重读事实并重新校验，不能直接重放旧快照。
+
+事件到消息的业务协议映射归 `infrastructure.adapter.<context>` 的既有仓储/发布适配，按 OBJ-003 判断是否提取到 assembler；技术 PO、Mapper 和 Param 归 `infrastructure.dao.outbox.po/mapper/param`，技术发送实现不得通过反向调用 case 重做业务。验证业务与 Outbox 同时提交/回滚、提交后进程崩溃、消息身份稳定，以及发送成功但状态更新前崩溃后的重复投递。
+
 ### 可靠通知的唯一方案
 
 已有基线明确采用 RocketMQ 事务消息时，只有客户端/平台支持、持久本地事实可回查、未知结果和回查耗尽均有恢复，才作为 Outbox 的替代方案。已确认的事务日志/CDC 投递同样需证明事实与通知的关联、保留和恢复。普通异步发送、Kafka producer 幂等或 after-commit 回调不能单独成为替代依据。
@@ -43,7 +55,7 @@ Outbox 保存稳定 messageId、业务标识、协议版本、有效载荷、状
 | --- | --- |
 | 固定单数据源，case 跨仓储短事务 | case 事务先开启，仓储加入同一事务管理器的事务 |
 | 动态路由，单仓储原子写入 | 仓储/既有技术拦截先设置路由，再开启本地事务，最后恢复进入前路由 |
-| 动态路由，case 跨仓储事务 | 既有路由拦截必须先于事务拦截执行，其技术配置归 infrastructure.config，引用 case 类型的跨模块连接归 app，连接确定后事务内路由不可变化 |
+| 动态路由，case 跨仓储事务 | 既有路由拦截必须先于事务拦截执行，其技术配置归 infrastructure.config，按 CFG-001 注册并在容器中早于事务拦截，不引用 case 实现类型；连接确定后事务内路由不可变化 |
 
 仓储默认 REQUIRED：已有事务则加入，没有则在其原子保存范围开启。禁止默认 REQUIRES_NEW 将一次业务拆成独立提交。相同物理数据库但不同受管 DataSource/事务管理器不自动组成同一事务。
 
@@ -88,59 +100,107 @@ Outbox 保存稳定 messageId、业务标识、协议版本、有效载荷、状
 
 ## ERR-001：异常和错误码
 
-| 类型 | 位置与规则 |
+本规范只定义下表一套目标错误契约，不保留旧接口、旧异常名称、别名枚举或兼容包装。新项目或本次授权补齐错误出口时，缺失公共类型必须在实现清单提示并补齐，不因“暂时只用一类错误”省略统一基类。存量迁移范围按 ARCH-001；明确允许破坏性调整时直接替换范围内旧定义及引用，不生成双轨实现。
+
+| 类型 | 固定位置与职责 |
 | --- | --- |
-| 公共错误契约 | `types.error.ErrorCode` |
-| 公共失败分类 | `types.error.FailureCategoryEnum` |
-| 通用错误 | `types.error.CommonErrorCodeEnum` |
-| 业务异常基型 | `types.exception.BusinessException` |
-| 上下文错误码 | `domain.<context>.errorcode.<Context>ErrorCodeEnum` |
+| 错误契约 | `types.exception.IErrorCode`，提供 `getCode()`、安全 `getMessage()`、`getCategory()` |
+| 根异常 | `types.exception.BaseException`，抽象 RuntimeException，保存稳定 code、安全 message、错误契约及必要 cause |
+| 业务异常 | `types.exception.BizException`，继承 BaseException |
+| 系统异常 | `types.exception.SystemException`，继承 BaseException |
+| 通用错误 | `types.enums.GlobalErrorCodeEnum`，实现 IErrorCode |
+| 失败分类 | `types.enums.FailureCategoryEnum`，用于边界映射与恢复，不是对外 code 字面量 |
+| 领域异常 | `domain.<context>.exception.<Context>BizException`，继承 BizException |
+| 领域错误 | `domain.<context>.exception.enums.<Context>ErrorCodeEnum`，实现 IErrorCode |
 
-错误码唯一稳定，文案可变化。domain 错误码实现公共错误契约，但对外仅暴露发布过的 code 和安全说明，不暴露内部对象。不要为每个拒绝建立异常子类；只有不同类型决定不同恢复动作时才建立。
+领域第一次出现需要异常表达的业务拒绝时创建该领域异常和错误码枚举，后续按错误码扩展；不按每个错误码创建异常子类。相同错误处理语义不增加异常层级。确实需要不同恢复行为的技术异常可以继承 SystemException，不能直接继承 RuntimeException。
 
-ErrorCode 提供稳定 code、默认安全说明和失败分类。BusinessException 为运行时业务异常，持有 ErrorCode 及必要 cause；未知异常不统一包装成业务拒绝。领域错误码不包含 HTTP 状态或 broker ACK。
+### 构造和命名空间
 
-新项目使用下表统一分类；存量已有分类则建立一次映射并集中维护。只有实际用到时才建立公共类型，不为每个边界和错误码各建分类器/异常子类。
+- BaseException 及子类构造器仅接收 IErrorCode，或 IErrorCode 与 Throwable；不开放 code/message 裸字符串构造器。构造器校验契约非空，保留原 cause，不拼接请求原文作为公开 message。
+- 所有自定义错误码实现必须为枚举。接口本身不能保证实现是枚举，必须通过类型检查和测试验证，不宣称仅凭接口即可保证 code 唯一。
+- 错误码值统一为 `<PREFIX>_<NNNN>`，前缀为大写领域英文标识，序号四位十进制。全局保留 COMMON；领域前缀由已有架构负责人或项目维护者登记确认，同一前缀只属于一个错误空间。没有已确认前缀时先提示，不编造批准。
+- 同一 code 不分配给另一种错误语义；没有实际错误不预生成占位枚举项，不把每个分类都机械扩成领域错误。错误码迁移同步修改调用方判断、测试及自动文档，不为兼容旧格式绕过本规范校验。
+- 全局枚举管理参数、身份、权限、协议、通用系统故障等跨领域错误；领域枚举只定义领域自己的规则拒绝。不要把 HTTP 状态、broker ACK 或 SDK 对象放入领域错误码。
+- 业务规则拒绝使用 BizException 族及相容分类；依赖故障、程序错误、未知执行结果不能伪装为业务拒绝。应用代码禁止散抛 `new RuntimeException("...")`、字符串错误码和仅字符串的自定义异常。
+
+### 失败分类
+
+目标失败分类使用下表；分类是内部恢复和边界语义，不是外部错误码字面量，也不是无条件重试授权。不得把 INVALID_INPUT 等分类名直接当作 COMMON_0001 格式的对外 code。
 
 | 分类 | 含义 | HTTP 默认 | MQ/Job 默认处理 |
 | --- | --- | --- | --- |
 | INVALID_INPUT | 协议或输入不成立 | 400 | 可靠终止，不重试原内容 |
 | UNAUTHENTICATED | 入站身份无效 | 401 | 安全终止；技术服务凭证失效不是用户认证拒绝 |
 | FORBIDDEN | 无权限 | 403 | 可靠终止 |
-| NOT_FOUND | 契约要求存在但确实不存在 | 404 | 默认终止；已定义的最终一致等待使用专门暂时分类 |
+| NOT_FOUND | 契约要求存在但确实不存在 | 404 | 默认终止；已定义最终一致等待使用相应暂时分类 |
 | CONFLICT | 状态或同键异内容冲突 | 409 | 默认终止；已成功重复按正常结果处理 |
-| BUSINESS_REJECTED | 确定的业务拒绝 | 422 | 可靠终止，不记录系统 ERROR |
+| BUSINESS_REJECTED | 确定业务拒绝 | 422 | 可靠终止，不记系统 ERROR |
 | THROTTLED | 技术流量受限 | 429 | 仅安全幂等时按退避计划重试 |
 | DEPENDENCY_UNAVAILABLE | 已知暂时依赖故障 | 503 | 仅安全幂等时有界重试 |
-| OUTCOME_UNKNOWN | 副作用结果尚未确定 | 已持久受理且有回查契约时 202，否则 503 | 待确认/回查，不直接再次执行副作用 |
-| INTERNAL_ERROR | 未预期程序或基础设施错误 | 500 | 不自动当永久拒绝；原子性/幂等已保证才有界重试，否则保留待人工恢复 |
+| OUTCOME_UNKNOWN | 副作用结果尚未确定 | 已持久受理且有回查契约时 202，否则 503 | 待确认/回查，不直接重做副作用 |
+| INTERNAL_ERROR | 未预期程序或基础设施错误 | 500 | 原子性/幂等已保证才有界重试，否则保留人工恢复 |
 
-HTTP 成功和异步受理的业务响应结构按基线定义，不把 202 当作业务已成功。分类本身不是重试授权；要同时检查操作幂等、当前副作用状态及剩余预算。
+202 表达受理而非业务完成。客户端适配器只翻译可识别的依赖失败并保留 cause；无法识别的错误保持系统语义。唯一约束冲突只有核实实际约束及请求身份后才可判重复成功，未知 DuplicateKey 不能统一吞掉。
 
-客户端适配器翻译已知依赖故障并保留 cause。现有异常无法携带恢复所需分类时，复用或建立一个共享 DependencyException。入口使用对应协议的统一失败映射，最终失败按 LOG-001 记录。
+正常查询允许不存在时使用空结果或 Optional；契约要求存在而未找到、规则遭违反时才抛对应业务异常。不用异常跳转正常分支，也不以空对象或零值掩盖系统故障。
 
-列表为空、可预期无结果等使用正常结果契约。系统故障不得翻译成空结果。基础设施只在能明确识别约束时翻译异常：例如特定业务唯一约束可表达重复，未知 DuplicateKey 不能都视为幂等成功。
+### 检测、文档与捕获
 
-仅在能恢复、补偿、翻译或补充必要上下文时 catch。翻译异常保留 cause，向最终边界传播；不每层记录同一堆栈，不捕获 Throwable 后继续业务。
+以应用根包及已登记业务模块为扫描范围，覆盖实际 classpath 和依赖 JAR 中全部自定义 IErrorCode 实现，核对枚举实现、非空 code/message/category、格式、前缀归属和全局唯一；不得只扫描当前源码目录或手工列出的枚举。在 app 的构建验证中执行，重复或非法阻断构建；infrastructure 启动装配执行同一发现及校验，非法阻止启动。types 仅提供公共契约，不反向依赖 domain 或实现 Spring 扫描；不以跨应用静态缓存保存扫描结果。
+
+复用已有扫描/构建能力；缺失时在 infrastructure 实现一套应用级错误码目录能力，供构建检查、启动验证及文档生成共同使用。不为每个领域创建扫描器/注册器/导出器，不为此单独建设 starter、远程平台或自定义 Maven 插件。错误码文档从同一次发现并校验通过的枚举生成，默认输出至应用模块 `target/generated-docs/error-codes.md`；发布时同步团队既定文档出口，不再手写第二份全量错误字典。验证依赖 JAR 中的枚举、非法格式、重复值、启动拒绝及生成文档的一致性；未运行的任务报告未验证。
+
+静态检查阻断自定义异常越过统一基类、错误码裸字符串及业务散抛 RuntimeException。第三方框架自身抛出的标准异常不改造继承体系；内部 IllegalArgumentException、IllegalStateException 等程序错误不能被入口一律当作 400。
+
+仅围绕实际需要恢复、补偿、翻译或补上下文的操作 catch，按可处理类型区分；不把整个业务流程包进无差别兜底，不为了减少 try 而捕获 Throwable。下层翻译保留 cause，日志按 LOG-001 的最终边界一次记录。资源优先 try-with-resources；不支持时由所有者在 finally 关闭，不能由关闭异常掩盖原失败，也不能关闭借用的共享资源。
 
 ## ERR-002：边界处理
 
+HTTP MVC 的统一出口为 `trigger.http.exception.GlobalExceptionHandler`。业务层、领域错误码不依赖 HTTP 类型。处理器明确区分 BizException、SystemException 和未知异常，不能让领域业务拒绝落入 Exception 兜底并返回 500。
+
+| 失败来源 | HTTP/响应 | 日志 |
+| --- | --- | --- |
+| 请求体、对象及方法参数校验，缺参数、类型不匹配、非法 JSON | 400；全局输入错误枚举及安全字段提示 | WARN，路径、字段与安全原因，不打印输入值和堆栈 |
+| BizException 及其领域子类 | 按分类 400/401/403/404/409/422 等；保留对应业务 code 与安全 message | INFO，code、message、业务标识，无堆栈 |
+| 未认证/无权限 | 401/403；安全链负责其真实错误入口 | 无效身份或拒绝原因使用安全记录，不记系统 ERROR |
+| 路径不存在 | 404，复用全局协议错误枚举 | WARN，安全路径及原因 |
+| 方法或内容协商不支持 | 405/406/415，保留 Allow、Accept 等实际必要头 | WARN，协议原因 |
+| 受限、依赖故障或系统异常 | 依 ERR-001 分类；保留安全错误码，未知错误使用全局通用说明 | 可恢复受限 WARN，系统故障/恢复耗尽 ERROR 含堆栈 |
+| 未知 Exception | 500，不暴露 getMessage()、SQL、凭据或堆栈 | ERROR，按 LOG-001 脱敏的完整原因链及定位上下文 |
+
+所有失败响应明确使用已发布的错误媒体类型并使用统一包装，包含 code、message、traceId；复用项目已有包装，不并行创建 ErrorResponse/Result 两套同义结构。traceId 从本次有效 MDC/追踪上下文取得，入口确保建立；日志与响应一致，不在异常处理器每次另造 ID。无数据使用既有无数据契约。
+
+### MVC 覆盖与类型安全
+
+按实际 Spring 版本覆盖 MethodArgumentNotValidException、BindException、方法参数校验异常、MissingServletRequestParameterException、类型转换异常、HttpMessageNotReadableException、404 路由/资源未找到、方法不支持、媒体类型不支持或不可接受。不存在于实际版本的类型不引用；404 可能由路由、静态资源处理器或容器错误分派产生，必须用实际 HTTP 请求验证，不能只增加一个不可达处理方法。
+
+选择继承 ResponseEntityExceptionHandler 并覆写其扩展点，或自行声明具体处理器；不能在继承框架内置映射后再重复声明冲突映射。按语义可共用安全映射逻辑，不强制每个框架异常各建一个类或方法；各类型必须保留真实状态、头及字段诊断。
+
+处理器参数采用能表达其能力的具体异常类型。对 ErrorResponse 等接口只能在静态类型保证或 instanceof 已验证时使用，禁止将任意 Exception 无条件强转。显式 ResponseStatusException 保留其已允许的协议语义，使用统一枚举映射，不把未知状态任意改成 400 或泄露原始 reason。
+
+### 校验提示与响应限制
+
+从绑定/校验结果提取外部字段路径与团队确认可公开的具体原因，例如“query 不能为空”“timeout 必须大于 0”，不能仅返回“字段不符合接口约束”。安全提示模板不得插入 validatedValue 等原始敏感输入，不能原样返回 rejectedValue、内部类名、方法签名、解析器堆栈或数据库消息。对象级错误没有字段时返回对应安全契约说明；非法 JSON 无法安全定位字段时允许返回“请求体格式错误”，不伪造字段或暴露解析器原文。
+
+同一响应按字段路径、错误码或提示顺序稳定排序并去重。项目未规定上限时最多 10 项、每项 200 字符，超过时提示其余省略；基线记录实际采用值。不另建身份 DTO 或新一套校验框架。格式错误无法安全定位字段时返回全局通用输入说明。方法返回值校验失败属于内部契约错误，使用 500 与 ERROR 堆栈，不当作客户端参数 400。406 等协商失败仍需验证统一错误响应可实际输出，不能只验证状态而留下二次协商错误或空响应。
+
+### 其他边界
+
 | 边界 | 责任 |
 | --- | --- |
-| HTTP MVC | 处理解析/绑定/校验、业务拒绝及未知异常，映射状态和响应 |
-| Servlet Filter、安全链 | 使用各自错误入口，与 MVC 共享响应协议而非假设 Advice 可捕获 |
-| RPC | 按契约区分业务失败与框架失败 |
-| MQ | 成功、可重试、永久失败分别控制确认和终止交付 |
-| Job | 成功、部分失败、失败，持久恢复位置和真实报告 |
-| 异步线程 | 收集失败并反馈到任务所有者，不丢弃 Future 或异常 |
+| Servlet Filter、安全链 | 各自错误入口与 MVC 共享响应契约，不假设 Advice 能捕获 |
+| RPC | 区分业务失败与框架失败，保留代码及追踪 |
+| MQ | 按成功、可重试、可靠终止控制确认，业务拒绝不记 ERROR 堆栈 |
+| Job | 报告真实成功、部分失败、失败及恢复位置 |
+| 异步线程 | 收集失败反馈所有者，不丢弃 Future；上下文执行 LOG-001 |
+| 文件或流式响应 | 未提交时按协议处理；已提交时不再写第二份 JSON，按通道契约结束并记录 |
 
-MVC 的全局 Advice 不会自动捕获 Filter 链、线程池或消息回调异常。匹配实际 Spring 版本处理对象和方法参数校验异常，不能照抄不存在的异常类。
-
-协议状态映射属于入口。业务层不依赖 HTTP 状态、ResponseEntity、Kafka offset 或 XXL-JOB 返回对象。向外不泄露 SQL、客户端凭证或原始堆栈。
-
-**验证**：事务回滚、异常翻译保留原因、未知故障不会返回成功、日志与 ACK/提交结果一致。
+**验证**：实际 HTTP 覆盖业务子类拒绝、系统异常、未知错误、字段校验、缺参数、错误类型/JSON、404/405/406/415、必要头、traceId 一致及敏感信息；字段校验断言外部字段和具体安全原因，不能只断言字段出现。覆盖多错误稳定顺序/去重/上限、敏感输入不回显及返回值校验失败为 500；用日志断言验证级别、脱敏与堆栈次数，不只直接调用处理器方法。RPC/MQ/Job 分别验证自己的边界。
 
 ## 参考
 
 - [Spring MVC 异常机制](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-servlet/exceptionhandlers.html)
 - [美团智能支付可用性实践](https://tech.meituan.com/2018/04/19/trade-high-availability-in-action.html)：事务边界和依赖隔离的实践参考，不复制其具体超时与重试数字。
+- [美团消息队列设计精要](https://tech.meituan.com/2016/07/01/mq-design.html)：业务与待发消息同库事务、事务后发送及恢复；本 skill 的包名与调用分工属于团队约定。
+- [RocketMQ 事务消息](https://rocketmq.apache.org/docs/featureBehavior/04transactionmessage/)：本地事务、提交确认与事务回查。
