@@ -11,7 +11,15 @@
 
 ## DB-002：仓储与 SQL
 
-Repository 按领域能力和聚合组织，不按每张表建立完整领域接口。仓储契约在 domain，实现在 infrastructure.adapter.repository；trigger 和 case 不访问 DAO。
+Repository 按领域能力和聚合组织，不按每张表建立完整领域接口。仓储契约在 domain，实现在 `infrastructure.adapter.<context>.repository`；trigger 和 case 不访问 DAO。一个聚合可由仓储使用多个表的 Mapper 保存，不为每张表生成 Repository/Port/Assembler 套餐。
+
+DAO 是数据访问职责的统称。MyBatis 接口固定为 `infrastructure.dao.<context>.mapper.I<Concept>Mapper`，PO 与 Param 分别在同业务的 po、param 包。已有 Mapper 扩展其负责的 SQL，不按每条查询或每个联表新建 Mapper。仓储直接使用 Mapper，不增加 IXxxDao → IXxxMapper 转发层，不手写 MapperImpl；非 MyBatis 的生成访问类型按其框架契约使用。
+
+### PO 表名映射
+
+每个手写单表 PO 必须为 `<TableConcept>PO`。TableConcept 从实际映射的表名推导：去掉表名末尾用于命名的 `_`，按内部下划线分词，各词首字母大写后连接，再追加 PO；不添加 Entity、DTO 等后缀，不擅自删业务前缀、翻译或改为复数。`user_` → `UserPO`，`user_account_` → `UserAccountPO`，`sys_user` → `SysUserPO`。表名是否带末尾下划线继续执行 MYSQL-001，本规则不要求给表名追加下划线。
+
+分库分表时，使用已确认的逻辑表名推导一个 PO，物理分片序号不逐一生成类型。没有逻辑表定义时先核对路由，不自行去掉数字。不同数据源同名表分别归其已有业务所有权包，不通过随意改 PO 名称掩盖模型差异。联表结果执行 DB-005，不冒充某张表的 PO；框架生成 Record 的例外同样按 DB-005，不为改名复制一套模型。
 
 业务入口 → case → 领域 Repository → infrastructure 仓储实现 → DAO。需要领域决策时由模型或领域服务承担；只有读取和保存职责时不增加转发领域服务。
 
@@ -19,7 +27,7 @@ Repository 按领域能力和聚合组织，不按每张表建立完整领域接
 - DAO 不接收 RequestDTO、业务 Command/Query、实体或聚合；仓储实现按 DB-004 转换参数。
 - DAO 的职责是数据库读写，不能决定业务资格或编排业务流程。PO 和数据库参数只在 infrastructure 内部使用；领域只读 VO 作为 DAO 结果的例外见 DB-005。
 - 有租户、归属或分片约束时，仓储契约携带可信范围，仓储实现保留该范围并落实到最终查询、更新和删除条件，不能只在内存判断。
-- 手写 SQL 放实际加载的 XML；DAO 方法、namespace、语句 id、@Param、占位符、Javadoc 与测试保持一致。生成式数据库访问沿用项目已有方案，不为了 XML 再复制生成代码。
+- 手写 SQL 放 infrastructure 的 `src/main/resources/mybatis/mapper/<context>`；XML 文件名为 `<Concept>Mapper.xml`，namespace 必须是对应 `I<Concept>Mapper` 的完整限定名，语句 id 与方法名一致。不同目录位置通过实际 SqlSessionFactory 的 mapper locations 加载，不假设接口同目录自动发现。@Param、占位符、Javadoc 与测试保持一致。生成式数据库访问沿用项目已有方案，不为了 XML 再复制生成代码。
 
 MyBatis 手写 SQL 在 XML 中维护，禁止在 Java 中拼接。值用 `#{}` 绑定，禁止用 `${}` 接收原始输入，动态标识符使用服务端白名单。显式列出字段，子句分行，条件和 SET 项分层。明确空集合、空 WHERE 的行为与批次上限，状态参数取自业务枚举或常量，写入检查影响行数，结果映射与字段或别名一致。
 
@@ -169,7 +177,7 @@ PO 的部分字段查询仅用于明确读取用途，未查询字段不代表�
 
 ## MYSQL-006：XML 与结果映射
 
-**条件**：使用 MyBatis。资源加载路径、缩进和 XML 格式执行 [CFG-003](configuration-and-logging.md#cfg-003yaml-和-xml)；本节只维护映射语义。
+**条件**：使用 MyBatis。资源加载路径、缩进和 XML 格式执行 [CFG-003](configuration-and-logging.md#cfg-003yml-和-xml)；本节只维护映射语义。
 
 - namespace 对应实际 DAO 接口，语句 id 对应方法名。多个标量参数显式 @Param，并与 SQL、JavaDoc 一致。
 - Java 对象结果使用显式 resultMap；不可变 VO 使用与实际 MyBatis 版本匹配的构造映射，不为映射增加公开 setter。标量结果使用明确类型，不返回字段名到任意值的 Map/Hashtable。

@@ -11,14 +11,14 @@ description: >-
 
 ## 使用范围
 
-按任务匹配下表各行。链接指向规则标题时，读取该标题至下一个同级标题；涉及多个操作时合并所需章节。仅审核时输出问题和位置。存量工程先查项目决策及受影响的调用链，改动限于本次需求。规则条件成立时执行；缺少会改变业务结果的条件时向使用者确认。
+按任务匹配下表各行。链接指向规则标题时，读取该标题至下一个同级标题；涉及多个操作时合并所需章节。仅审核时输出问题和位置。用户明确要求优先；存量工程先查项目决策及受影响的调用链，普通需求不触发全量迁移，授权重构按明确范围执行本规范。规则条件成立时执行；缺少会改变业务结果的条件时向使用者确认。
 
 ## 执行流程
 
 1. 分析需求。明确目标、输入来源、拒绝条件和验收场景。
-2. 建模。涉及业务变化时确定上下文、不变量、状态迁移和协作关系。
+2. 建模。新业务、功能或业务重构先执行事件风暴与四色建模，确定上下文、不变量、状态迁移和协作；不由需求名词直接生成类。
 3. 设计。按职责列出新增、修改、复用的类型、包路径、依赖和验证方式。仅增加展示字段时沿原查询链路修改。
-4. 编码。业务入口经过 case（Java 包 `usecase`），由领域模型维护业务规则。仓储实现隔离业务输入与 DAO 入参。新增或修改的手写 Java 声明按注释专题写 Javadoc。
+4. 编码。业务入口经过 case（Java 包 `usecase`），由领域模型维护业务规则。仓储实现隔离业务输入与 DAO 入参。新增或修改的手写 Java 声明按注释专题写 Javadoc，并执行参数排版、接口命名及实际异常响应检查。
 5. 验证。运行能覆盖本次变更的检查，记录结果和未验证项。
 6. 交付。涉及发布时确认兼容顺序、观测与回滚方式。部署和推送遵循当前授权。
 
@@ -26,13 +26,13 @@ description: >-
 
 | 触发条件 | 必须读取 |
 | --- | --- |
-| 新业务、业务规则或验收条件变更 | [需求与建模](references/requirements-and-modeling.md) |
+| 新业务、功能开发、业务重构或验收条件变更 | [需求与建模](references/requirements-and-modeling.md) |
 | 新建项目，修改模块、包、接口或依赖 | [架构与分包](references/architecture-and-packages.md) |
 | 新增类、字段或修改输入输出、查询和转换 | [类与转换](references/classes-and-conversions.md) |
 | 编写业务逻辑、条件分支、枚举或设计模式 | [编码与模式](references/coding-and-patterns.md) |
-| 编写或修改 Java 类型、字段、构造器、方法、枚举或注释 | [Java 注释](references/java-comments.md) |
-| 写入、事务、幂等、并发、重试或异常变更 | [一致性与异常](references/consistency-and-errors.md) |
-| 配置、XML、日志、指标或追踪变更 | [配置与日志](references/configuration-and-logging.md) |
+| 编写或修改 Java 类型、字段、构造器、方法、枚举或注释 | [Java 注释](references/java-comments.md)、[声明与排版](references/coding-and-patterns.md#code-004声明与参数排版)、[命名与接口](references/classes-and-conversions.md#cls-002命名与接口) |
+| 写入、事务、幂等、并发、重试、错误码或异常响应变更 | [一致性与异常](references/consistency-and-errors.md) |
+| 配置装配、属性绑定、YML、XML、日志、指标或追踪变更 | [配置与日志](references/configuration-and-logging.md) |
 | 测试、审查、交付、部署或 Maven 制品发布 | [验证与交付](references/verification-and-delivery.md) |
 | 仓储或 DAO 方法、SQL 入参、查询结果 | [DB-002](references/database.md#db-002仓储与-sql)、[DB-004](references/database.md#db-004dao-参数隔离)、[DB-005](references/database.md#db-005返回类型与联表读取) |
 | MySQL 建表或改表 | [MYSQL-001](references/database.md#mysql-001字段与基础列)、[MYSQL-002](references/database.md#mysql-002类型与表设计)、[MYSQL-003](references/database.md#mysql-003索引与关联上限)、[MYSQL-004](references/database.md#mysql-004版本与条件写入) |

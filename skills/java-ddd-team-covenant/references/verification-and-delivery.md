@@ -3,6 +3,7 @@
 ## 目录
 
 - [行为与架构验证](#ver-001行为与架构验证)
+- [测试目录与执行](#ver-003测试目录与执行)
 - [完成报告](#ver-002完成报告)
 - [部署文件](#ops-001部署文件)
 - [配置检查](#ops-002配置检查)
@@ -18,22 +19,44 @@
 | 领域规则 | 正常、拒绝、边界、状态迁移 |
 | 并发写入 | 竞争时不变量及胜出结果；版本操作拒绝过期快照，非版本操作的原子条件完整 |
 | 幂等 | 重复、并发重复、同键异内容、响应丢失 |
-| 仓储/SQL | 实际方言、约束、业务输入与 DAO 参数隔离、字段映射、事务及零行更新 |
+| 仓储/SQL | 实际方言、约束、业务输入与 Mapper 参数隔离、表名与 XxxPO 对应、XML 加载、字段映射、事务及零行更新 |
 | 联表读取 | 结果粒度、空关联、去重、一对多分页、总数与稳定排序；不增加同结构中间结果 |
 | MQ | 重复、失败、确认、耗尽、重放与恢复 |
 | 外部调用 | 超时、未知结果、错误翻译、幂等保护 |
-| 配置 | 缺失、非法、加载、覆盖和刷新 |
+| 配置 | 启用后必填缺失/非法失败、关闭组件不要求专属凭据、加载、默认与覆盖、刷新；Properties 不重复注册、Config 归属及实际启动 |
+| HTTP 异常 | ERR-002 全矩阵、协议头、字段与具体安全原因、多错误排序/去重/上限、返回值校验失败、traceId、敏感信息、日志级别与堆栈次数 |
+| 日志/追踪 | 接续已有追踪上下文，正文、MDC、异常原因链与 suppressed 在实际输出前脱敏；异步上下文恢复 |
+| Outbox | 聚合事实经仓储与业务数据同事务登记，回滚、提交后崩溃、稳定消息身份、发送确认与重复恢复 |
+| 错误码 | 全应用枚举扫描、命名空间/唯一性、启动拒绝及自动文档产物 |
 | 中间件资源 | 字典与代码/配置一致、名称隔离、TTL 及续期、绑定路由、容量与清理，按 RES-004 的实际资源范围验证 |
 | 数据迁移 | 存量升级、应用读写兼容及恢复 |
 | 部署 | 启动、健康、停止、基本业务和观测 |
 
 只断言调用次数或模拟框架本身不能证明业务正确。关键数据库语义用真实兼容数据库或项目已有容器测试，不能用不兼容内存库推断。
 
-Java 变更还需检查声明 Javadoc、真实作者/日期、签名标签、枚举项和注释同步；按项目支持的 Javadoc/doclint 与静态规则运行，不能以生成器语法通过代替描述准确。
+Java 变更还需检查声明 Javadoc、真实作者及 `@date yyyy/MM/dd`、逐参数标签、枚举项、CODE-004 排版和注释同步；注册自定义 date 标签后运行 Javadoc/doclint 与静态规则，不能以生成器语法通过代替描述准确。
 
-架构检查覆盖模块循环、domain 框架隔离、case 不引入 API/技术实现、业务入口不绕 case、跨上下文穿透、infrastructure 不依赖本服务 api 或 trigger/case 类型。DAO 不接收业务 Command/Query，仓储契约不暴露 PO/数据库 Param/框架对象；DAO 返回领域只读 VO 是允许的输出依赖，不能误报或据此开放入参。包级检查还覆盖 component 不引用领域模型或入口类型、生成器不访问存储或执行规则、config 与组件依赖单向。可使用项目既有 ArchUnit 等工具，不为普通变更新建无关框架。
+架构检查覆盖模块循环、domain 框架隔离、case 不引入 API/技术实现、业务入口不绕 case、跨上下文穿透、infrastructure 不依赖本服务 api 或 trigger/case、trigger 不依赖 infrastructure。入站必需框架参数允许留在 trigger，但不进入 case/domain。Mapper 不接收业务 Command/Query，仓储契约不暴露 PO/数据库 Param/框架对象；Mapper 返回领域只读 VO 是允许的输出依赖，不能误报或据此开放入参。
+
+包级检查覆盖 adapter.<context>.assembler/port/repository、dao.<context>.mapper/po/param、PO 表名推导、无 Dao→Mapper 转发层、跨领域 workflow 不自动创建 domain、Assembler 创建条件与 Bean 名称冲突。component 不引用领域模型或入口类型，生成器不访问存储或执行规则，Config 与组件依赖单向；配置按 CFG-001 归 trigger 对应协议或 infrastructure，属性在各自 config.property。领域服务接口/实现归属和所有自定义接口 I 前缀同样验证。可使用项目既有 ArchUnit 等工具，不为普通变更新建无关框架。
 
 纯文档或格式变更检查结构、引用及格式。
+
+## VER-003：测试目录与执行
+
+测试 Java 代码仅在所属模块 `src/test/java`，资源仅在 `src/test/resources`，不放入生产源码或资源，不打入生产 Jar。针对具体类的测试与被测类包名完全一致，不为访问内部成员改成 public，也不额外套 unit/integration 包。
+
+| 类型 | 命名与职责 | 执行 |
+| --- | --- | --- |
+| 单元测试 | `XxxTest`，被测类名加 Test；不启动 Spring，不访问真实网络/数据库，隔离外部边界；纯领域对象和纯函数不机械 Mock | Maven Surefire，`mvn test` |
+| 集成测试 | `XxxIT`，验证真实协作、装配、配置、SQL 或协议；基于实际受测组件命名 | Maven Failsafe，绑定 integration-test 和 verify，`mvn verify` |
+| 应用整体集成 | app 测试中以启动类为受测对象，`ApplicationIT` 或项目启动类名加 IT，同启动类包 | 完整 Maven verify，必要资源按真实基线准备 |
+
+Failsafe 不是把类改名 IT 后就自动启用；父构建中实际声明插件及其 executions，不仅在 pluginManagement 写一个未引用配置。Surefire 与 Failsafe 的版本、引擎、include/exclude 与项目实际 JDK 兼容，确保 Test 和 IT 分别执行且总数非意外零。完整验证不只执行 integration-test 阶段，避免跳过资源清理与失败核验。
+
+测试只验证真实行为和本次改变的约束，不只断言注解、关键词或调用次数。付费模型、生产服务和不可控 live 调用单独标记且默认排除；不能将默认跳过的测试记作通过。资源关闭、异常和线程清理覆盖真实执行路径，不写仅镜像实现的无效测试。
+
+Mapper/仓储集成测试归 infrastructure，使用随该模块打包的真实 Mapper XML；不复制 XML 或依赖 app 获得 SQL。app 的 ApplicationIT 验证整体资源加载、扫描和配置装配；按实际 SqlSessionFactory 检查数据源映射，不只做 Java 编译。
 
 ## VER-002：完成报告
 
@@ -47,9 +70,9 @@ Java 变更还需检查声明 Javadoc、真实作者/日期、签名标签、枚
 
 ```text
 docs/dev-ops/
-├── docker-compose.yaml
+├── docker-compose.yml
 ├── mysql/migrations/
-├── prometheus/prometheus.yaml
+├── prometheus/prometheus.yml
 ├── prometheus/rules/
 └── <已接入组件>/
 ```
@@ -70,13 +93,13 @@ docs/dev-ops/
 在实际使用相同版本工具的环境验证。下面命令仅在相应文件实际存在时执行，路径和参数不能原样套入不同项目：
 
 ```shell
-docker compose -f docs/dev-ops/docker-compose.yaml config --quiet
-promtool check config docs/dev-ops/prometheus/prometheus.yaml
+docker compose -f docs/dev-ops/docker-compose.yml config --quiet
+promtool check config docs/dev-ops/prometheus/prometheus.yml
 ```
 
-对 `docs/dev-ops/prometheus/rules` 中实际存在的每个规则文件执行 `promtool check rules <规则文件>`。无规则时不执行；Shell 不展开通配符时先显式枚举路径，不能把字面 `*.yaml` 交给工具当作文件名。
+对 `docs/dev-ops/prometheus/rules` 中实际存在的每个规则文件执行 `promtool check rules <规则文件>`。无规则时不执行；Shell 不展开通配符时先显式枚举路径，不能把字面 `*.yml` 交给工具当作文件名。
 
-Prometheus 默认文件名可能与团队 `.yaml` 不同，必须配置实际 config.file、挂载位置及 rule_files 路径。包含引用文件的检查在等价目录环境运行。
+Prometheus 工具默认文件名可能与团队 `.yml` 不同，必须配置实际 config.file、挂载位置及 rule_files 路径。包含引用文件的检查在等价目录环境运行。
 
 解析通过只证明相应配置有效。随后验证实际启动、组件连接、采集目标和关键业务。只读准备任务不因出现部署命令就执行 up 或修改运行环境。
 
@@ -98,6 +121,7 @@ Prometheus 默认文件名可能与团队 `.yaml` 不同，必须配置实际 co
 
 ## 参考
 
+- [Maven Failsafe 执行与生命周期](https://maven.apache.org/surefire/maven-failsafe-plugin/usage.html)
 - [Compose 配置检查](https://docs.docker.com/reference/cli/docker/compose/config/)
 - [Compose 启动就绪](https://docs.docker.com/compose/how-tos/startup-order/)
 - [Prometheus 检查工具](https://prometheus.io/docs/prometheus/latest/command-line/promtool/)

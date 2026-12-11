@@ -18,20 +18,22 @@
 | --- | --- | --- |
 | 接收 MQ 消息并执行业务用例 | `trigger.listener.<broker>.<context>.XxxConsumer` | 转换消息输入、调用 case，按 broker 契约确认或重试 |
 | 响应连接、会话或客户端生命周期变化，仅维护技术状态 | 对应 infrastructure 技术组件内的 `XxxListener` | 操作所属客户端和技术状态，不直接调用 case |
-| 技术通知需要触发业务用例 | `trigger.listener.<technology>.<context>.XxxListener`，technology 使用对应技术组件名 | app 装配订阅关系，监听入口调用 case |
+| 技术通知需要触发业务用例 | `trigger.listener.<technology>.<context>.XxxListener`，technology 使用对应技术组件名 | 按 CFG-001 注册订阅关系，监听入口调用 case |
 
 框架要求实现 Listener 接口时，MQ 业务消费类仍使用 `XxxConsumer`。同一次业务消费由一个入口类完成，不再增加只转发的 Listener 包装。
 
-仅维护技术状态的连接或会话回调在既有组件注册，只有订阅需要独立启停或状态需要在多个回调间独立维护时，才建 infrastructure 内的具名 Listener。技术通知需要调用业务用例时，创建或扩展 trigger 对应的 Listener，由 app 连接订阅与入口，不要求另有独立生命周期或跨回调状态。
+仅维护技术状态的连接或会话回调优先在既有组件注册；仅在框架要求独立类型/具名 Bean、同一实现至少两处注册，或需独立维护状态/资源/生命周期时，创建 infrastructure 内的技术 Listener。技术通知需要调用业务用例时，创建或扩展 trigger 对应的 Listener，按 CFG-001 通过已有框架回调或事件契约连接订阅与入口，不要求另有独立生命周期或跨回调状态。
 
-业务消息发布实现归 `infrastructure.adapter.port.<context>`，通用 broker 技术实现归所属 component 技术包，Redis Streams 使用 `infrastructure.component.redis.stream`，业务通过明确的领域契约或可靠任务间接使用。生产端业务决定发生什么、是否需要通知，技术发送器处理序列化、路由、确认和失败，不做领域判断。
+业务消息发布实现归 `infrastructure.adapter.<context>.port`，通用 broker 技术实现归所属 component 技术包，Redis Streams 使用 `infrastructure.component.redis.stream`，业务通过明确的领域契约或可靠任务间接使用。生产端业务决定发生什么、是否需要通知，技术发送器处理序列化、路由、确认和失败，不做领域判断。
 
 | 类型 | 归属 |
 | --- | --- |
 | 内部领域事实 | `domain.<context>.event` |
 | 需要独立表示的本服务对外消息传输结构 | infrastructure 的消息发布适配内部 |
 | 第三方入站消息 | 有需要反序列化的独立协议结构时放入对应消费包的 `message` 子包 |
-| broker Record、Message、Channel、Acknowledgment | 技术适配内部 |
+| broker Record、Message、Channel、Acknowledgment | 入站协议必需的类型允许在 trigger 消费入口解析及确认，出站类型归 infrastructure；两者均不进入 case/domain |
+
+Consumer 先解析协议和消息、完成接口契约级基础校验，再将业务值映射为内部输入调用 case；业务规则由 domain 判断。确认句柄和消费会话留在入口，按结果执行 broker 确认/重试/终止；不放入 Command，不为隔离入口框架对象增设中转 DTO，不在 Consumer 中访问 DAO。
 
 不序列化完整聚合，不因使用 MQ 就默认建立共享事件基类。消息信封使用项目已有协议或明确字段，不为封装而再包多层相同对象。
 
@@ -94,7 +96,7 @@ Outbox 补发与重试归消息发布组件，复用已有发送、确认和存�
 
 选用与项目 Spring Boot 和 broker 兼容的 Spring Kafka/客户端，版本集中管理。
 
-infrastructure.config 装配 ProducerFactory、ConsumerFactory、容器及自有 Properties。通用技术实现位于 infrastructure.component.kafka，业务消息映射归对应 adapter.port；`trigger.listener.kafka.<context>.XxxConsumer` 接收入站消息并调用 case。
+infrastructure.config 装配生产客户端及发送能力；消费工厂、容器、订阅和确认定制归 trigger.listener.kafka.config，自有属性归 trigger.listener.kafka.config.property。共同连接参数与资源名称使用统一配置，按 CFG-001 复用自动配置，不为两端复制整套参数。通用技术实现位于 infrastructure.component.kafka，业务消息映射归对应 adapter.<context>.port；`trigger.listener.kafka.<context>.XxxConsumer` 接收入站消息并调用 case。
 
 | 配置范围 | 必须确定 |
 | --- | --- |
@@ -138,9 +140,9 @@ Kafka 事务用于所声明的 Kafka 资源范围；与数据库事务同步存�
 
 ## RABBIT-001：拓扑与依赖
 
-**条件**：实际采用 RabbitMQ。使用兼容的 Spring AMQP/client，infrastructure.config 装配连接、RabbitTemplate、监听容器与拓扑。
+**条件**：实际采用 RabbitMQ。使用兼容的 Spring AMQP/client，infrastructure.config 装配共享连接及 RabbitTemplate；监听容器与入站拓扑定制归 trigger.listener.rabbitmq.config，自有属性归其 config.property。拓扑只能有一个声明所有者，接收方声明的入站队列及绑定不在 infrastructure 重复声明；生产方独有资源由其基础设施配置负责。
 
-通用发送技术实现归 infrastructure.component.rabbitmq，业务发布适配归 adapter.port，消费在 `trigger.listener.rabbitmq.<context>.XxxConsumer`，消息体映射后调用 case。
+通用发送技术实现归 infrastructure.component.rabbitmq，业务发布适配归 adapter.<context>.port，消费在 `trigger.listener.rabbitmq.<context>.XxxConsumer`，消息体映射后调用 case。
 
 必须定义 virtual host、Exchange、Queue、Binding、routing key、队列类型、持久化、复制、TTL、容量、死信与权限。拓扑由应用还是运维声明必须统一，不让两者以不兼容参数争相创建。
 
@@ -185,7 +187,7 @@ Kafka 事务用于所声明的 Kafka 资源范围；与数据库事务同步存�
 
 按部署端点选用 Remoting 或 Proxy 对应的客户端，配置和 ACK API 均取自该客户端版本。
 
-infrastructure.config 装配生命周期和参数。通用发送技术实现位于 infrastructure.component.rocketmq，业务发布适配归 adapter.port；消费位于 `trigger.listener.rocketmq.<context>.XxxConsumer`。
+infrastructure.config 装配生产端生命周期和参数；消费订阅及生命周期定制归 trigger.listener.rocketmq.config，自有属性归 trigger.listener.rocketmq.config.property。通用发送技术实现位于 infrastructure.component.rocketmq，业务发布适配归 adapter.<context>.port；消费位于 `trigger.listener.rocketmq.<context>.XxxConsumer`。
 
 ## ROCKET-002：Topic、Group 和投递
 
@@ -224,7 +226,7 @@ infrastructure.config 装配生命周期和参数。通用发送技术实现位�
 
 **条件**：用 Redis Streams 承担消息处理。按 [REDIS-001](redis.md#redis-001redis-接入与缓存)、[REDIS-002](redis.md#redis-002原子操作和故障) 确认 Redis 版本、持久化、复制、淘汰和内存配置能满足消息保留目标。
 
-infrastructure.config 装配 Stream 容器、连接及技术恢复能力，通用 Streams 技术实现位于 infrastructure.component.redis.stream，业务发布适配归 adapter.port，消费位于 `trigger.listener.redisstream.<context>.XxxConsumer`。
+infrastructure.config 装配 Redis 共享连接、发送及技术恢复能力；Stream 消费容器、订阅和入口恢复注册归 trigger.listener.redis.config，自有属性归 trigger.listener.redis.config.property。通用 Streams 技术实现位于 infrastructure.component.redis.stream，业务发布适配归 adapter.<context>.port，消费位于 `trigger.listener.redis.<context>.XxxConsumer`。
 
 定义 Stream Key、Group、Consumer 身份、起始 offset、批次和阻塞时长。Group 初始化可重复执行但不能吞掉其他错误。多实例 Consumer 身份可区分，便于 Pending 恢复。
 

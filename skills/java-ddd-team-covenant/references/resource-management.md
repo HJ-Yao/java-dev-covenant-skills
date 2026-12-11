@@ -46,19 +46,21 @@ Redis 的 TTL 记录有效时长或到期时间计算规则，过期策略记录
 
 | 内容 | 固定位置与命名 |
 | --- | --- |
-| Redis 完整 Key | `infrastructure.component.redis.key.<Purpose>RedisKeyBuilder` |
-| RabbitMQ 固定资源标识 | `infrastructure.component.rabbitmq.constant.<Purpose>RabbitMqConstants` |
-| Kafka 固定资源标识 | `infrastructure.component.kafka.constant.<Purpose>KafkaConstants` |
-| RocketMQ 固定资源标识 | `infrastructure.component.rocketmq.constant.<Purpose>RocketMqConstants` |
-| ES 固定索引或别名 | `infrastructure.component.elasticsearch.constant.<Purpose>IndexConstants` |
-| MongoDB 固定集合标识 | `infrastructure.component.mongodb.constant.<Purpose>CollectionConstants` |
-| ZooKeeper 动态路径 | `infrastructure.component.zookeeper.key.<Purpose>PathBuilder` |
+| Redis 完整 Key | `infrastructure.component.redis.key.<Context>RedisKeyBuilder` |
+| RabbitMQ 固定资源标识 | `infrastructure.component.rabbitmq.constant.<Context>RabbitMqConstants` |
+| Kafka 固定资源标识 | `infrastructure.component.kafka.constant.<Context>KafkaConstants` |
+| RocketMQ 固定资源标识 | `infrastructure.component.rocketmq.constant.<Context>RocketMqConstants` |
+| ES 固定索引或别名 | `infrastructure.component.elasticsearch.constant.<Context>IndexConstants` |
+| MongoDB 固定集合标识 | `infrastructure.component.mongodb.constant.<Context>CollectionConstants` |
+| ZooKeeper 动态路径 | `infrastructure.component.zookeeper.key.<Context>PathBuilder` |
 
 其余固定技术资源标识归所属组件的 constant 包，例如 Redis Streams 的固定 Group 名称。名称由配置提供时沿用配置来源。
 
-其他资源需要动态生成名称时，在所属组件的 key 包使用 `<Purpose><Resource>Builder`。只在出现实际动态组成规则时创建。
+其他资源需要动态生成名称时，在所属组件的 key 包使用 `<Context><Resource>Builder`。Context 使用字典登记的业务归属；非业务资源改用其已登记技术职责名称。只在出现实际动态组成规则时创建。
 
-资源首次需要在代码中定义名称或模板时创建对应类，后续先复用或扩展相同用途的类，不按每个 Key、队列或调用者分别建类。名称完全来自外部配置且不需要动态生成时，直接复用既有绑定。
+同一业务归属、同一技术组件收敛到一个同类 Builder 或 Constants，不按资源数量、调用者或读写操作拆类。订单详情、订单锁、订单幂等 Key 分别使用 OrderRedisKeyBuilder 的 orderDetail/orderLock/orderIdempotency 方法，不各建 Builder。不同业务分别命名，不建立覆盖所有业务的大常量类。只有实际需要的 Builder/Constants 才创建，不机械同时生成两者。
+
+名称完全来自外部配置且不需要动态生成时，直接复用既有绑定。Trigger 与 Infrastructure 共同使用的 Topic、Group、Queue、Exchange 等部署资源名必须以统一配置为事实源，各自按所属协议或基础设施职责绑定；不在两边复制常量或让 trigger 引用 infrastructure。消费注解按框架支持的配置占位符订阅，不把凭据或任意业务输入拼进资源表达式。
 
 组件可以包含本项目的上下文资源标识。生成器、常量及通用技术实现不引用领域模型、case、trigger 或本服务 api。需要业务判断、领域对象映射或业务协议翻译的代码归对应 adapter。配置与业务适配共同引用所属组件中的定义。
 

@@ -17,9 +17,9 @@
 
 按需求接入组件：注册或外部配置使用项目选定的注册/配置中心，流量治理和分布式事务分别按 CLOUD-003/004 判定。
 
-infrastructure.config 装配技术客户端和参数，adapter.port 实现领域需求并管理外部 SDK 与私有 DTO，component 保存实际自建的通用技术实现。域内参数不能出现 Feign Response、SDK 错误对象等技术类型。
+infrastructure.config 装配技术客户端和参数，adapter.<context>.port 实现领域需求并管理外部 SDK 与私有 DTO，component 保存实际自建的通用技术实现。域内参数不能出现 Feign Response、SDK 错误对象等技术类型。
 
-新增渠道先复用领域 Port，默认由对应 adapter.port 实现直接使用受管 SDK/框架 Client 完成映射。只有协议实现确有独立维护职责（签名原文处理、协议会话/错误归一、多个适配器复用的调用流程等）时，才在所属适配包提取自定义 Client。SDK 已提供成熟协议能力、适配实现只是几次调用时，不再套一层同义 Client。Feign 等必需的框架 Client 接口不属于多余包装，但不在它外面再加只转发的客户端。
+新增渠道先复用领域 Port，默认由对应 adapter.<context>.port 实现直接使用受管 SDK/框架 Client 完成映射。只有协议实现确有独立维护职责（签名原文处理、协议会话/错误归一、多个适配器复用的调用流程等）时，才在所属适配包提取自定义 Client。SDK 已提供成熟协议能力、适配实现只是几次调用时，不再套一层同义 Client。Feign 等必需的框架 Client 接口不属于多余包装，但不在它外面再加只转发的客户端。
 
 ## CLOUD-002：注册与配置
 
@@ -63,9 +63,9 @@ Gateway 负责路由、身份传递与入口治理，不写领域计价、订单
 | 能力 | 放置和契约 |
 | --- | --- |
 | Feign/Dubbo 客户端 | infrastructure，使用实际远端 api/client 并适配为内部类型 |
-| RPC Provider | trigger.rpc，或满足同契约条件的现有入口 |
-| HTTP/SDK 封装 | infrastructure.adapter.port 所属上下文，协议调用与领域映射，客户端在 infrastructure.config 装配 |
-| 业务需求接口 | domain.adapter.port |
+| RPC Provider | trigger.rpc，或满足同契约条件的现有入口；提供方配置归 trigger.rpc.config，属性归 trigger.rpc.config.property |
+| HTTP/SDK 封装 | infrastructure.adapter.<context>.port，协议调用与领域映射，客户端在 infrastructure.config 装配 |
+| 业务需求接口 | domain.<context>.adapter.port |
 
 客户端明确连接、读取和整体超时，调用预算覆盖下游预算且受上游时限约束。写操作隐式重试默认关闭，开启前证明幂等和总预算。网关、SDK 和应用的重试不能叠加放大。
 
