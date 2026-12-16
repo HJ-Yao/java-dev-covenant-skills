@@ -17,9 +17,9 @@ description: >-
 
 1. 分析需求。明确目标、输入来源、拒绝条件和验收场景。
 2. 建模。新业务、功能或业务重构先执行事件风暴与四色建模，确定上下文、不变量、状态迁移和协作；不由需求名词直接生成类。
-3. 设计。按职责列出新增、修改、复用的类型、包路径、依赖和验证方式。仅增加展示字段时沿原查询链路修改。
+3. 设计。按职责列出新增、修改、复用的类型、包路径、依赖和验证方式。重构还需列出保留、替换、合并与删除的能力。仅增加展示字段时沿原查询链路修改。
 4. 编码。业务入口经过 case（Java 包 `usecase`），由领域模型维护业务规则。仓储实现隔离业务输入与 DAO 入参。新增或修改的手写 Java 声明按注释专题写 Javadoc，并执行参数排版、接口命名及实际异常响应检查。
-5. 验证。运行能覆盖本次变更的检查，记录结果和未验证项。
+5. 验证。运行能覆盖本次变更的检查，核对真实中间结果、失败后状态和恢复行为；记录当前源码对应的结果和未验证项，不沿用旧的通过结论。
 6. 交付。涉及发布时确认兼容顺序、观测与回滚方式。部署和推送遵循当前授权。
 
 ## 专题读取
@@ -30,6 +30,7 @@ description: >-
 | 新建项目，修改模块、包、接口或依赖 | [架构与分包](references/architecture-and-packages.md) |
 | 新增类、字段或修改输入输出、查询和转换 | [类与转换](references/classes-and-conversions.md) |
 | 编写业务逻辑、条件分支、枚举或设计模式 | [编码与模式](references/coding-and-patterns.md) |
+| 反射/插件能力的注册、参数描述或绑定执行 | [注册契约](references/coding-and-patterns.md#可执行能力注册)；失败处理加读 [DIST-001](references/consistency-and-errors.md#dist-001幂等与结果不确定) |
 | 编写或修改 Java 类型、字段、构造器、方法、枚举或注释 | [Java 注释](references/java-comments.md)、[声明与排版](references/coding-and-patterns.md#code-004声明与参数排版)、[命名与接口](references/classes-and-conversions.md#cls-002命名与接口) |
 | 写入、事务、幂等、并发、重试、错误码或异常响应变更 | [一致性与异常](references/consistency-and-errors.md) |
 | 配置装配、属性绑定、YML、XML、日志、指标或追踪变更 | [配置与日志](references/configuration-and-logging.md) |
