@@ -19,6 +19,10 @@
 
 infrastructure.config 装配技术客户端和参数，adapter.<context>.port 实现领域需求并管理外部 SDK 与私有 DTO，component 保存实际自建的通用技术实现。域内参数不能出现 Feign Response、SDK 错误对象等技术类型。
 
+技术包、类型命名与自建依据执行 ARCH-006 至 ARCH-009。单个提供者专属 Client 随所属适配器组织；提取共享组件须有完整技术职责，不因引入产品或类后缀生成一套包装。客户端配置仍在 infrastructure.config，入站 RPC/HTTP 装配仍归 trigger。
+
+自定义 Client 默认具体类；至少两种实际可替换实现或明确的模块公开契约需要隔离实现时才提接口。Feign 等框架要求接口声明时按其契约创建，不因单实现将其改成普通类；自定义普通接口仍加 I 前缀。
+
 新增渠道先复用领域 Port，默认由对应 adapter.<context>.port 实现直接使用受管 SDK/框架 Client 完成映射。只有协议实现确有独立维护职责（签名原文处理、协议会话/错误归一、多个适配器复用的调用流程等）时，才在所属适配包提取自定义 Client。SDK 已提供成熟协议能力、适配实现只是几次调用时，不再套一层同义 Client。Feign 等必需的框架 Client 接口不属于多余包装，但不在它外面再加只转发的客户端。
 
 ## CLOUD-002：注册与配置

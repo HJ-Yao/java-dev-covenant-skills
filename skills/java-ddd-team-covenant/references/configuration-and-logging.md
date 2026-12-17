@@ -33,6 +33,8 @@
 
 每个 config 包按组件拆类，仅建立 property 属性子包，不继续按技术或业务拆分。自有装配类以 Config 结尾，不使用 Configuration 后缀；第三方框架已有类及注解名不改。Properties 名称对应实际配置前缀和组件，禁止 Property、Config 混代绑定类。
 
+component 的能力包、命名和自建条件执行 ARCH-006 至 ARCH-008，不在 component 内另建 config/property。组件不引用自有 Properties，Config 向其传入已有标量、必要快照或受管客户端；框架原生配置类型不伪装成项目 Properties。
+
 ### 创建和绑定条件
 
 先检查 starter 自动配置和已有配置。标准连接、客户端超时、序列化等可由框架属性完成时，只改 YML 与相关基线，不新增 Config、Properties、Factory 或客户端。仅存在实际装配缺口才补 Bean 或扩展同组件 Config；只有应用自有参数才创建或复用 Properties，不复制 Redis/Kafka 等框架属性体系。
@@ -148,6 +150,8 @@ Mapper XML 随 DAO 位于 infrastructure 的 `src/main/resources/mybatis/mapper/
 ## OBS-001：指标与追踪
 
 复用既定 Micrometer/Actuator 体系；采集、告警规则与业务埋点分别维护。新增能力按实际行为覆盖成功、失败、延迟、积压或恢复指标。
+
+代码与部署位置执行 [ARCH-009 观测组织](architecture-and-packages.md#观测组织)：日志输出在 component.logging，指标/追踪扩展在 component.observation，线程上下文装饰器在 component.concurrent；装配和自有属性仍在 infrastructure.config/config.property。仅标准采集、Agent 参数或仪表盘变更不创建组件类，不为每个观测产品、每条指标或每个用例建立包装。
 
 - 标签有限可控，不使用 userId、orderId、messageId 等高基数值；HTTP 路径使用路由模板。
 - HTTP、RPC、MQ、Job 按协议传播或建立追踪；trace 来源经过边界校验，不能因缺失用户身份制造假用户。

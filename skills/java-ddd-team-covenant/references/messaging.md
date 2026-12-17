@@ -24,7 +24,7 @@
 
 仅维护技术状态的连接或会话回调优先在既有组件注册；仅在框架要求独立类型/具名 Bean、同一实现至少两处注册，或需独立维护状态/资源/生命周期时，创建 infrastructure 内的技术 Listener。技术通知需要调用业务用例时，创建或扩展 trigger 对应的 Listener，按 CFG-001 通过已有框架回调或事件契约连接订阅与入口，不要求另有独立生命周期或跨回调状态。
 
-业务消息发布实现归 `infrastructure.adapter.<context>.port`，通用 broker 技术实现归所属 component 技术包，Redis Streams 使用 `infrastructure.component.redis.stream`，业务通过明确的领域契约或可靠任务间接使用。生产端业务决定发生什么、是否需要通知，技术发送器处理序列化、路由、确认和失败，不做领域判断。
+业务消息发布实现归 `infrastructure.adapter.<context>.port`，通用 broker 技术实现归所属 component 技术包。Redis Streams 默认在 `infrastructure.component.redis` 平铺，只有满足 ARCH-008 的独立子能力边界时才拆 stream 子包，不为一组 Streams 类自动增加层级。业务通过明确的领域契约或可靠任务间接使用。生产端业务决定发生什么、是否需要通知，技术发送器处理序列化、路由、确认和失败，不做领域判断。
 
 | 类型 | 归属 |
 | --- | --- |
@@ -226,7 +226,7 @@ infrastructure.config 装配生产端生命周期和参数；消费订阅及生�
 
 **条件**：用 Redis Streams 承担消息处理。按 [REDIS-001](redis.md#redis-001redis-接入与缓存)、[REDIS-002](redis.md#redis-002原子操作和故障) 确认 Redis 版本、持久化、复制、淘汰和内存配置能满足消息保留目标。
 
-infrastructure.config 装配 Redis 共享连接、发送及技术恢复能力；Stream 消费容器、订阅和入口恢复注册归 trigger.listener.redis.config，自有属性归 trigger.listener.redis.config.property。通用 Streams 技术实现位于 infrastructure.component.redis.stream，业务发布适配归 adapter.<context>.port，消费位于 `trigger.listener.redis.<context>.XxxConsumer`。
+infrastructure.config 装配 Redis 共享连接、发送及技术恢复能力；Stream 消费容器、订阅和入口恢复注册归 trigger.listener.redis.config，自有属性归 trigger.listener.redis.config.property。通用 Streams 技术实现默认在 infrastructure.component.redis 平铺；确有独立子能力边界时才按 ARCH-008 拆包，不能固定生成 redis.stream。业务发布适配归 adapter.<context>.port，消费位于 `trigger.listener.redis.<context>.XxxConsumer`。
 
 定义 Stream Key、Group、Consumer 身份、起始 offset、批次和阻塞时长。Group 初始化可重复执行但不能吞掉其他错误。多实例 Consumer 身份可区分，便于 Pending 恢复。
 

@@ -13,6 +13,8 @@
 
 Repository 按领域能力和聚合组织，不按每张表建立完整领域接口。仓储契约在 domain，实现在 `infrastructure.adapter.<context>.repository`；trigger 和 case 不访问 DAO。一个聚合可由仓储使用多个表的 Mapper 保存，不为每张表生成 Repository/Port/Assembler 套餐。
 
+本专题的 SQL/单表 PO/Mapper 规则按实际关系型数据访问适用。MongoDB 等接入与业务文档执行 ARCH-009，不为套用目录强建关系型 Mapper，不把 MySQL 列后缀套到原生文档元字段；第三方 Template/Driver 方法保留原名。
+
 DAO 是数据访问职责的统称。MyBatis 接口固定为 `infrastructure.dao.<context>.mapper.I<Concept>Mapper`，PO 与 Param 分别在同业务的 po、param 包。已有 Mapper 扩展其负责的 SQL，不按每条查询或每个联表新建 Mapper。仓储直接使用 Mapper，不增加 IXxxDao → IXxxMapper 转发层，不手写 MapperImpl；非 MyBatis 的生成访问类型按其框架契约使用。
 
 ### PO 表名映射

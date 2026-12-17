@@ -27,6 +27,8 @@
 
 每个新增类写明已有类型不能承担的职责。case 可只做一次领域委托，但不为每次委托增加领域服务。重构时一并检查可合并、可内联和可复用的类型，按已授权范围处理；增加层级或模式名称不是独立职责。
 
+技术组件及其辅助类先执行 [ARCH-006 至 ARCH-008](architecture-and-packages.md#arch-006组件与资源边界)。角色后缀不对应一个子包，也不代表必须创建一个类。
+
 实现清单区分新增、修改、复用、待核实。找不到已有类型先列待核实，创建条件未成立的类不列为新增。输入输出字段以业务契约为准。
 
 ## CLS-002：命名与接口
@@ -46,7 +48,7 @@
 | 领域事件 | `<Object><CompletedAction>DomainEvent` | 已发生且需要关注的领域事实 |
 | 仓储契约/实现 | `I<Concept>Repository`、`<Concept>Repository` | 实际持久化或查询需求 |
 | 外部能力契约/实现 | `I<Capability>Port`、`<Capability>Port` | 需要语义隔离 |
-| 自定义客户端 | 接口 `I<Provider>Client`，具体类 `<Provider>Client` | 有 SDK 未提供的签名、协议会话或跨适配器调用流程，见 CLOUD-001 |
+| 自定义客户端 | 具体类 `<Provider>Client`；实际接口条件成立时为 `I<Provider>Client` | 有 SDK 未提供的签名、协议会话或跨适配器调用流程，见 CLOUD-001；框架声明式 Client 按框架契约建立 |
 | 数据访问/映射 | `I<Concept>Mapper`、`<TableConcept>PO` | 实际数据库访问；PO 按 DB-002 从表名推导 |
 | 数据库参数 | `<Purpose>SelectParam`、`<Purpose>UpdateParam`、`<Purpose>DeleteParam` | 满足 DB-004，已有参数不能表达同一语义 |
 | MQ 业务消费 | `<MessagePurpose>Consumer` | 消息业务入口 |
@@ -55,10 +57,11 @@
 | 业务调度入口 | `<BusinessAction>Job` | 调度器触发业务用例 |
 | Spring 配置 | `<Component>Config`、`<Component>Properties` | 满足 CFG-001 的装配/属性绑定缺口 |
 | 自有 starter 装配 | `<Component>AutoConfig` | 实际提供 starter，使用框架支持的自动装配注册 |
+| 技术组件实现及辅助结构 | ARCH-007 的固定职责后缀与技术模型名称 | 先满足 ARCH-008，不生成 Registry/Executor/Builder 全套 |
 
 命名来自统一语言，避免泛化的 Common/Manager/Helper 掩盖职责。变量、参数和测试对象表达角色、来源或用途，使用完整 lowerCamelCase，不能只叫 `row`、`po`、`data`、`list` 等；外部固定协议绑定名不随意修改。改名同步修改 Javadoc、MyBatis 参数绑定、SQL 和测试。
 
-所有项目自定义接口以 `I` 开头，包括对外服务、Repository、Port、领域服务、策略、错误码和框架声明式客户端；不改第三方接口名。所有实现或覆写方法使用 `@Override`，不因简短而省略。
+所有项目自定义普通接口以 `I` 开头，包括对外服务、Repository、Port、领域服务、策略、错误码和框架声明式客户端；注解类型按声明语义命名，不加 I。第三方已有名称不改。所有实现或覆写方法使用 `@Override`，不因简短而省略。
 
 case 默认具体类；只有存在至少两种实际可替换实现，或已明确的模块公开边界要求调用方按契约编译并隐藏实现时，才抽取 `IXxxCase`。说明实际调用方和隔离目标；仅为 Mock、统一外观或未来可能扩展不能成立。领域服务先满足 DDD-002 的创建条件，再建立 `IXxxDomainService` 与 `service.impl.XxxService`，不为每个 case 或聚合配一套领域服务。
 
@@ -77,6 +80,7 @@ case 默认具体类；只有存在至少两种实际可替换实现，或已明
 | 数据库 SelectParam/UpdateParam/DeleteParam | `infrastructure.dao.<context>.param`，与 `po` 并列 |
 | 第三方消息的入站协议 | trigger 对应消费包 |
 | 需要独立表示的本服务对外消息传输结构 | infrastructure 的消息发布适配内部 |
+| 组件技术 Definition/Schema/Result/Enum、注解和框架扩展 | 所属 component 能力包默认平铺，按 ARCH-007 决定独立类型与可见性，不搬入 domain 或 types |
 
 不可为了复用将 case 类型移入 types。模型所有权决定依赖方向，不由调用链上谁先创建它决定。
 

@@ -32,6 +32,7 @@
 | 中间件资源 | 字典与代码/配置一致、名称隔离、TTL 及续期、绑定路由、容量与清理，按 RES-004 的实际资源范围验证 |
 | 数据迁移 | 存量升级、应用读写兼容及恢复 |
 | 部署 | 启动、健康、停止、基本业务和观测 |
+| 自建技术组件 | ARCH-008 的自建依据、职责命名、默认平铺、可见性、无领域/入口/Config/Properties 依赖；共享资源和框架扩展验证实际注册、并发及关闭 |
 
 只断言调用次数或模拟框架本身不能证明业务正确。涉及多步编排时，断言真实中间结果已到达下一步、关键副作用和最终状态一致；不能用固定的模拟最终成功掩盖中间能力未注册、执行失败或错误结果。关键数据库语义用真实兼容数据库或项目已有容器测试，不能用不兼容内存库推断。
 
@@ -39,7 +40,9 @@ Java 变更还需检查声明 Javadoc、真实作者及 `@date yyyy/MM/dd`、逐
 
 架构检查覆盖模块循环、domain 框架隔离、case 不引入 API/技术实现、业务入口不绕 case、跨上下文穿透、infrastructure 不依赖本服务 api 或 trigger/case、trigger 不依赖 infrastructure。入站必需框架参数允许留在 trigger，但不进入 case/domain。Mapper 不接收业务 Command/Query，仓储契约不暴露 PO/数据库 Param/框架对象；Mapper 返回领域只读 VO 是允许的输出依赖，不能误报或据此开放入参。
 
-包级检查覆盖 adapter.<context>.assembler/port/repository、dao.<context>.mapper/po/param、PO 表名推导、无 Dao→Mapper 转发层、跨领域 workflow 不自动创建 domain、Assembler 创建条件与 Bean 名称冲突。component 不引用领域模型或入口类型，生成器不访问存储或执行规则，Config 与组件依赖单向；配置按 CFG-001 归 trigger 对应协议或 infrastructure，属性在各自 config.property。领域服务接口/实现归属和所有自定义接口 I 前缀同样验证。可使用项目既有 ArchUnit 等工具，不为普通变更新建无关框架。
+包级检查覆盖 adapter.<context>.assembler/port/repository、dao.<context>.mapper/po/param、PO 表名推导、无 Dao→Mapper 转发层、跨领域 workflow 不自动创建 domain、Assembler 创建条件与 Bean 名称冲突。component 按 ARCH-006 至 ARCH-008 验证能力平铺、子包依据、固定职责名称和公开范围，不引用领域模型或入口类型；资源名称 Builder 不访问存储或执行业务规则，不能把此限制扩展到有明确技术协议的新值 Generator。Config 与组件依赖单向，配置按 CFG-001 归 trigger 对应协议或 infrastructure，属性在各自 config.property。领域服务接口/实现归属、自定义普通接口 I 前缀及注解类型的命名区别同样验证。可使用项目既有 ArchUnit 等工具，不为普通变更新建无关框架。
+
+接入中间件或观测系统时先按 ARCH-009 核对真实客户端、资源与部署位置，验证业务文档/DSL 未进入公共组件、技术 Result 未冒充领域 VO、标准接入未生成空包和转发类。不因技术产品数量增加观测 Java 包；验证真实结果计量、无重复等价采集和有界标签。文档中的访问路径是不同运行职责，不能据图为每条箭头生成一个包装类或把 SDK 同时当作外部资源。
 
 重构前核对实际生效的用户决策、AGENTS、架构基线和 README，列明会影响本次实现的冲突及适用范围。已经授权修订的项目文档直接替换相反条款，不在末尾追加“最新规则”保留两套答案；范围外的上级指引或已安装 skill 不擅自修改，向使用者说明冲突。按 REQ-003 的能力清单逐项验收保留、替换和删除的行为。
 
