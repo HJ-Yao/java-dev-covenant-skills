@@ -28,6 +28,8 @@ description: >-
 | --- | --- |
 | 新业务、功能开发、业务重构或验收条件变更 | [需求与建模](references/requirements-and-modeling.md) |
 | 新建项目，修改模块、包、接口或依赖 | [架构与分包](references/architecture-and-packages.md) |
+| 新增/调整 component、技术辅助类或技术模型 | [组件边界](references/architecture-and-packages.md#arch-006组件与资源边界)、[技术命名](references/architecture-and-packages.md#arch-007技术类型命名)、[类与包创建](references/architecture-and-packages.md#arch-008技术类与包的创建) |
+| 中间件、存储或观测系统首次接入与替换 | [接入落点](references/architecture-and-packages.md#arch-009中间件与观测落点)，再按下表读取所用操作专题；仅接入 SDK 不自动新增组件 |
 | 新增类、字段或修改输入输出、查询和转换 | [类与转换](references/classes-and-conversions.md) |
 | 编写业务逻辑、条件分支、枚举或设计模式 | [编码与模式](references/coding-and-patterns.md) |
 | 反射/插件能力的注册、参数描述或绑定执行 | [注册契约](references/coding-and-patterns.md#可执行能力注册)；失败处理加读 [DIST-001](references/consistency-and-errors.md#dist-001幂等与结果不确定) |

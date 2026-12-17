@@ -6,6 +6,8 @@
 
 infrastructure.config 装配客户端与连接，infrastructure.component.elasticsearch 保存实际自建的通用技术操作。业务索引文档、mapping、查询 DSL 和同步映射归对应 adapter.<context>.repository 或 adapter.<context>.port 适配。契约使用业务术语，不暴露 ES 客户端类型。
 
+自建技术类型和子包执行 ARCH-006 至 ARCH-008；标准客户端已能完成时不新增 Operations/Client 包装，不把业务索引文档收进 component，也不因使用搜索默认创建独立领域或读模型中转层。
+
 case 不构造 DSL，domain 不带 ES 注解。业务搜索条件可以是领域 Query，文档是技术模型，不复用为聚合。
 
 先确认集群与客户端实际兼容版本、连接/请求超时、连接池、认证及生命周期；不复制不匹配客户端 API。
