@@ -1,50 +1,82 @@
-# 参与贡献
+# 贡献指南
 
-本仓库维护可独立安装的 Java 团队开发 skill。规则后缀、包路径和阈值是本仓库的团队约定；引用外部资料时区分来源要求与本仓库选择。
+欢迎通过反馈问题、改进文档、修正规则或新增 skill 参与 Java Dev Covenant Skills。
 
-## 问题与规则变更
+开始前请阅读 [README](README.md)，了解已有 skill 及其适用范围。各 skill 的入口是 `SKILL.md`，详细规范位于对应的 `references` 目录。
 
-复现缺陷、提出需求或讨论规则使用 Issue；提交具体文件修改使用 PR。大范围规则变化先讨论，错别字等确定小修可直接 PR。问题说明原始任务、必要版本/基线、实际结果、期望结果及对应规则编号；使用通用最小片段，不把测试项目名称、路径、凭据或业务设定写入规范。
+## 反馈问题与提出建议
 
-## 分支与提交
+提交前先搜索已有的 [Issues](https://github.com/HJ-Yao/java-dev-covenant-skills/issues) 和 [Pull Requests](https://github.com/HJ-Yao/java-dev-covenant-skills/pulls)，避免重复讨论。
 
-维护者直接在本仓库建短期主题分支；无写权限的贡献者 Fork 后向本仓库 main 提 PR。origin/upstream 先通过 git remote -v 核对。主分支始终为 main，工作分支使用 fix/、feat/、refactor/ 或 docs/ 加主题，合并后结束该分支，不长期积累无关修改。
+- **反馈缺陷**：使用“缺陷反馈”模板，提供 skill 的提交 SHA 或标签、相关工具与环境、最小复现步骤、实际结果和期望结果；能够定位时附上规则编号。
+- **调整规则或新增 skill**：使用“规则变更”模板，说明问题场景、建议方案、适用条件、兼容影响与验证方式。涉及分层、命名或依赖方向的变更，请先讨论方案。
+- **修正错别字、链接或排版**：可以直接提交 PR，无需先创建 Issue。
 
-工作区干净后更新并建分支：
+复现材料请使用脱敏后的最小片段，移除凭据、个人信息及未获授权的代码和数据。
+
+## 提交修改
+
+### 1. 准备分支
+
+无仓库写权限的贡献者，请先在 GitHub 上 Fork 本仓库，再克隆自己的 Fork。以下命令中的 `YOUR_USERNAME` 替换为你的 GitHub 用户名：
 
 ```shell
-git switch main
-git pull --ff-only origin main
-git switch -c fix/rule-consistency
+git clone https://github.com/YOUR_USERNAME/java-dev-covenant-skills.git
+cd java-dev-covenant-skills
+git remote add upstream https://github.com/HJ-Yao/java-dev-covenant-skills.git
+git fetch upstream
+git switch -c docs/clarify-rule upstream/main
 ```
 
-一次提交解决一个完整问题，标题表达行为及原因，例如 `fix: 统一配置装配与属性绑定规则`。添加准确文件，提交前检查 git diff --cached；不上传 local、IDE 配置、凭据和临时产物。不默认强推或改写已发布标签。
+`origin` 指向你的 Fork，`upstream` 指向本仓库。已有克隆时先用 `git remote -v` 确认地址，不重复添加 remote。
 
-## 验证与审核
+有写权限的贡献者可以直接从本仓库最新主分支创建主题分支：
 
-提交者至少检查以下事项：
+```shell
+git fetch origin
+git switch -c docs/clarify-rule origin/main
+```
 
-- SKILL.md 能路由至改动专题，相关规则编号、相对链接和锚点仍有效。
-- 全局检索旧名称、包路径及相反条件，更新实际受影响章节，不只在末尾追加新规则。
-- 编码 UTF-8、LF、末尾换行、无行尾空白，运行 `git diff --check`。
-- 只读规划、生成代码、编译、集成测试分别报告。涉及 Java/Javadoc、配置绑定或 HTTP 处理时验证实际行为，不仅检查出现了关键词。
-- 每个新增类或包有独立职责；检查可合并、内联或复用的类型，没有把一次测试场景变成所有项目必须采用的业务模型。
-- 重构前后的能力清单已核对；行为证据对应本次源码和实际命令，跳过、失败和未验证项分别说明，不沿用旧通过报告。
+分支按变更类型使用 `docs/`、`fix/`、`feat/` 或 `refactor/` 前缀。一次 PR 聚焦一个问题，避免混入无关重构或格式调整。
 
-local 是维护者自己的开发材料，不随 Clone 提供，不作为贡献者必须运行的入口。维护者可运行本地扩展检查并记录命令、输出和未验证项；没有公共 CI 时不宣称 CI 通过，也不设置不存在的必需检查。
+### 2. 修改并验证
 
-## PR 流程
+- 沿用已有文档结构和规则编号；调整规则时同步修改相关章节、入口路由、名称、链接及相反条件。
+- 明确规则的触发条件、预期行为和验证方式。示例用于解释规则，不把特定项目的业务模型设为通用要求。
+- 引用外部资料时提供来源，并区分来源要求与本仓库的团队约定。
+- 新增 skill 时，提供完整的 `SKILL.md`、所需参考文件和许可证，并在 README 中增加入口。
+- Markdown 使用 UTF-8、LF 换行和末尾换行；检查相对链接、标题锚点、表格、代码块及架构图的渲染。
 
-1. 修改、验证并 Push 工作分支，创建 Draft PR，base 为 main，head 为修改分支。
-2. 描述问题、最终规则、兼容影响、验证及未验证范围；使用 Closes 加真实 Issue 编号关联完整解决的问题，部分解决仅引用 Issue。
-3. 审核期间继续向同一分支提交，PR 自动更新。main 有新修改时同步并重验受影响行为。
-4. 准备完成后转为 Ready，解决讨论再合并。作者不能 Approve 自己的 PR；单维护者可以记录自审并按仓库规则合并，不设置无法满足的外部审批数。
-5. 默认 Squash merge，合并后删除主题分支、拉取最新 main。不要为每个提交重新建立 PR。
+提交前运行：
 
-Issue、PR、Push、Merge 和 Release 是不同操作；自动化或 Agent 执行外部操作须有对应授权。
+```shell
+git diff --check
+```
 
-## 版本与安装
+纯文字或排版修改检查内容、链接和渲染即可。会改变 Agent 决策或生成结果的规则修改，还应使用最小任务验证修改前后的行为，在 PR 中提供任务、结果及使用版本；涉及生成代码时记录实际执行的编译或测试。无法完成的验证需说明原因。
 
-合并不等于发版。发布从已验证的 main 提交建立新标签，Beta 使用预发布标记，保留已有标签，Release 说明新增/改变/删除规则、迁移影响和验证限制。既有 Beta 已发布时递增序号；尚未发布的候选继续准备，不因文档出现版本号就声称已发布。
+### 3. 提交并推送
 
-使用者按 [README](README.md) 安装完整目录，并在更新后开启新会话确认实际读取新副本。仓库更新不会自动更新已复制到业务项目的 skill。
+使用 `git add` 添加本次修改的文件，通过 `git diff --cached` 确认提交范围，再提交并推送主题分支：
+
+```shell
+git commit -m "docs: 澄清规则适用范围"
+git push -u origin docs/clarify-rule
+```
+
+提交标题使用 `类型: 变更说明`，说明具体修改，例如 `fix: 统一配置类的归属规则`。不要提交凭据、IDE 配置、构建产物或临时文件。
+
+### 4. 创建 Pull Request
+
+向本仓库的 `main` 分支提交 PR，按照 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md) 填写变更说明、验证结果和兼容影响。
+
+- 尚需讨论或验证时创建 Draft PR，准备完成后标记为 Ready for review。
+- 有相关 Issue 时附上链接；完整解决该问题时可使用 `Closes #编号`。
+- 根据审核意见修改后继续推送同一分支，PR 会自动更新。
+- 审核期间如主分支发生相关变更，同步后重新检查受影响内容。
+
+维护者审核通过后合并，默认使用 Squash merge。合并后可以删除主题分支。
+
+## 许可证
+
+提交的内容应当是你有权贡献的内容，并可按本仓库的 [MIT License](LICENSE) 分发。引用第三方内容时保留必要的来源及许可说明。
