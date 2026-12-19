@@ -1,5 +1,7 @@
 # Java Dev Covenant Skills
 
+**简体中文** | [English](README.en.md)
+
 面向 Java 后端开发的团队规范 skill 集合，帮助 Agent 在需求分析、领域建模、设计、编码和审查中遵循一致的约定，明确类的职责、命名、位置、对象转换和验证条件。
 
 各 skill 按 [Agent Skills 格式](https://agentskills.io/specification) 独立组织，以 `SKILL.md` 为入口，按任务读取 `references` 中的详细规范。

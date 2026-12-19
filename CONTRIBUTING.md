@@ -1,5 +1,7 @@
 # 贡献指南
 
+**简体中文** | [English](CONTRIBUTING.en.md)
+
 欢迎通过反馈问题、改进文档、修正规则或新增 skill 参与 Java Dev Covenant Skills。
 
 开始前请阅读 [README](README.md)，了解已有 skill 及其适用范围。各 skill 的入口是 `SKILL.md`，详细规范位于对应的 `references` 目录。
