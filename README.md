@@ -2,91 +2,114 @@
 
 **简体中文** | [English](README.en.md)
 
-面向 Java 后端开发的团队规范 skill 集合，帮助 Agent 在需求分析、领域建模、设计、编码和审查中遵循一致的约定，明确类的职责、命名、位置、对象转换和验证条件。
-
-各 skill 按 [Agent Skills 格式](https://agentskills.io/specification) 独立组织，以 `SKILL.md` 为入口，按任务读取 `references` 中的详细规范。
+面向 Java 后端团队的六个 [Agent Skills](https://agentskills.io/specification)。开发业务功能从 `java-ddd-team-covenant` 开始，先确定模型和变更范围，再按需读取专项规则。审查 SQL、排查消息确认或配置监控时，可以直接使用对应专项。
 
 [可用 Skills](#可用-skills) · [快速开始](#快速开始) · [架构概览](#架构概览) · [文档](#文档) · [贡献](#贡献)
 
 ## 可用 Skills
 
-| Skill | 适用范围 |
-| --- | --- |
-| [Java DDD 团队开发规范](skills/java-ddd-team-covenant/SKILL.md) | Java、Maven、Spring 项目的需求分析、DDD 建模、开发、重构与代码审查 |
+| Skill | 适用任务 | 按需配合 |
+| --- | --- | --- |
+| [`java-ddd-team-covenant`](skills/java-ddd-team-covenant/SKILL.md) | 业务需求、DDD 建模、七模块架构、类与对象转换、事务、资源字典 | 其余五项 |
+| [`java-coding-conventions`](skills/java-coding-conventions/SKILL.md) | Java 命名与注释、异常、配置、工具库、测试 | 无 |
+| [`java-data-access`](skills/java-data-access/SKILL.md) | 持久化、SQL、MyBatis、数据源、缓存、检索与文档存储 | 编码 |
+| [`java-messaging`](skills/java-messaging/SKILL.md) | 消息契约、投递与确认、顺序、重试、死信和重放 | 编码、数据 |
+| [`java-service-integration`](skills/java-service-integration/SKILL.md) | 外部服务、RPC、服务治理、分布式事务组件、调度与协调 | 编码、数据、消息 |
+| [`java-operations`](skills/java-operations/SKILL.md) | 日志、指标、链路追踪、部署、制品发布与回滚 | 编码 |
+
+最后一列列出任务范围扩大时可能需要的专项。各入口的 `SKILL.md` 写明加载条件，详细规则保存在各自的 `references/`。专项单独使用时遵循目标项目既有架构。
 
 ## 快速开始
 
-复制完整的 `skills/java-ddd-team-covenant` 目录，保留 `SKILL.md`、`references` 和 `LICENSE`。团队使用时安装到项目目录。
+建议团队一次安装全部六个目录。只做单项任务时可仅安装对应目录，保留其中的 `SKILL.md`、`references/`、`scripts/` 和 `LICENSE`。
 
-| 工具 | 项目级位置 | 个人级位置 | 显式调用 |
+脚本使用 JDK 17+，无需安装额外的 CLI 或构建插件。每个 Skill 都能离线读取指定章节。DDD 和编码专项还可核对模块边界、Java 声明与测试报告。无法运行脚本时，Agent 直接阅读对应章节并说明未验证项。
+
+| 工具 | 项目级目录 | 个人级目录 | 调用示例 |
 | --- | --- | --- | --- |
-| Codex | `<项目>/.agents/skills/java-ddd-team-covenant` | `~/.agents/skills/java-ddd-team-covenant` | `$java-ddd-team-covenant` |
-| Claude Code | `<项目>/.claude/skills/java-ddd-team-covenant` | `~/.claude/skills/java-ddd-team-covenant` | `/java-ddd-team-covenant` |
-
-安装位置与调用方式见 [Codex 官方文档](https://learn.chatgpt.com/docs/build-skills)及 [Claude Code 官方文档](https://code.claude.com/docs/en/skills)。更新时先备份并移出旧安装目录，再复制新版完整目录并重新加载 skill。
+| [Codex](https://learn.chatgpt.com/docs/build-skills) | `<项目>/.agents/skills/` | `~/.agents/skills/` | `$java-ddd-team-covenant` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `<项目>/.claude/skills/` | `~/.claude/skills/` | `/java-data-access` |
 
 ```shell
 git clone --branch main https://github.com/HJ-Yao/java-dev-covenant-skills.git
 cd java-dev-covenant-skills
 ```
 
-<details>
-<summary>Windows / PowerShell 安装命令</summary>
+在本仓库根目录执行下方命令，将项目路径替换为实际目录。Claude Code 用户将 `.agents` 改为 `.claude`。个人安装将项目根目录换成用户主目录。
 
-在本仓库根目录打开 PowerShell。将目标路径替换成实际存在的 Java 项目，选择一个工具的目录。
+<details>
+<summary>Windows / PowerShell</summary>
+
+只安装数据访问时，将 `$skills` 赋值行替换为 `$skills = @(Get-Item -LiteralPath './skills/java-data-access' -ErrorAction Stop)`。
 
 ```powershell
-$skillSource = (Resolve-Path -LiteralPath './skills/java-ddd-team-covenant').Path
-$projectRoot = (Resolve-Path -LiteralPath 'C:\path\to\your-java-project').Path
+& {
+    $projectRoot = (Resolve-Path -LiteralPath 'C:\path\to\your-java-project' -ErrorAction Stop).Path
+    $toolDirectory = '.agents'
+    $skillParent = Join-Path $projectRoot "$toolDirectory/skills"
+    $skills = @(Get-ChildItem -LiteralPath './skills' -Directory -Filter 'java-*' -ErrorAction Stop)
 
-# Codex 使用 .agents，Claude Code 使用 .claude。
-$toolDirectory = '.agents'
-$skillParent = Join-Path $projectRoot "$toolDirectory/skills"
-$skillTarget = Join-Path $skillParent 'java-ddd-team-covenant'
-
-if (Test-Path -LiteralPath $skillTarget) {
-    throw '目标已存在，请先备份并移出旧 skill 目录后再安装。'
+    foreach ($skill in $skills) {
+        if (Test-Path -LiteralPath (Join-Path $skillParent $skill.Name)) {
+            throw "Already installed: $($skill.Name)"
+        }
+    }
+    New-Item -ItemType Directory -Path $skillParent -Force -ErrorAction Stop | Out-Null
+    foreach ($skill in $skills) {
+        Copy-Item -LiteralPath $skill.FullName -Destination $skillParent -Recurse -ErrorAction Stop
+    }
 }
-New-Item -ItemType Directory -Path $skillParent -Force | Out-Null
-Copy-Item -LiteralPath $skillSource -Destination $skillTarget -Recurse
 ```
-
-Claude Code 安装时将 `$toolDirectory` 设置为 `.claude`，其余步骤相同。个人级安装时，将 `$projectRoot` 设置为用户目录。
 
 </details>
 
 <details>
-<summary>macOS / Linux 安装命令</summary>
+<summary>macOS / Linux / Bash</summary>
 
-在本仓库根目录执行，将目标路径替换为实际项目。Claude Code 使用 `.claude`。
+只安装数据访问时，将 `skills=(skills/java-*)` 替换为 `skills=(skills/java-data-access)`。
 
 ```bash
-skill_source="$(pwd)/skills/java-ddd-team-covenant"
-target_project="/absolute/path/to/java-project"
-tool_directory=".agents"
-skill_parent="$target_project/$tool_directory/skills"
-skill_target="$skill_parent/java-ddd-team-covenant"
-
-test -d "$skill_source" || exit 1
-test -d "$target_project" || exit 1
-test ! -e "$skill_target" || exit 1
-mkdir -p "$skill_parent"
-cp -R "$skill_source" "$skill_target"
+(
+  set -eu
+  project_root="/absolute/path/to/your-java-project"
+  tool_directory=".agents"
+  skill_parent="$project_root/$tool_directory/skills"
+  skills=(skills/java-*)
+  test -d "$project_root"
+  for skill in "${skills[@]}"; do
+    test -f "$skill/SKILL.md"
+    target="$skill_parent/${skill##*/}"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+      printf 'Already installed: %s\n' "$target" >&2
+      exit 1
+    fi
+  done
+  mkdir -p "$skill_parent"
+  cp -R "${skills[@]}" "$skill_parent/"
+)
 ```
-
-个人级安装时将 `target_project` 设置为 `$HOME`。
 
 </details>
 
-安装后在目标项目中调用 skill 并说明任务。以 Codex 为例：
+**从旧版升级**时，将已安装的旧目录备份到工具扫描范围之外，再复制同一版本的新目录并重新加载。原先只装 DDD 的用户需要安装全套才能继续使用全部专项。安装命令遇到同名目录会停止。
+
+### 调用示例
 
 ```text
-$java-ddd-team-covenant
-按规范分析并实现以下需求：
-<需求描述>
+$java-ddd-team-covenant 分析并实现订单创建，写入 MySQL，通过 Kafka 可靠通知下游。
 ```
 
-只需规划或审查时，在任务中明确范围。
+此任务由 DDD 确定聚合与事务边界，编码、数据访问和消息专项分别约束 Java 实现、落库与投递。若仅分析聚合和业务规则，仅读取 DDD。只审查一条 SQL 的索引时直接调用 `$java-data-access`。
+
+只要求重构项目时，DDD 先审查现有模块和技术能力，再分批实施。指定模块或调用链可以缩小范围。各入口根据对象、操作和影响选择规则，分批读取完整章节，交付前用实际改动复核覆盖范围，并说明验证证据与遗留问题。
+
+跨 Skill 协作由入口指示 Agent 查找并读取已安装的专项。缺少所需专项时，Agent 列出缺项、用途和受阻步骤，先完成其余工作。补装后重新加载，或由使用者明确指定按项目现行规范继续。
+
+### 规则加载与验收
+
+入口根据已确认的任务事实生成一份临时计划，按每条规则声明的条件和前置关系补齐小节。项目扫描只提供候选线索。各阶段只返回尚未确认的正文。源码或范围变化后重新规划，复核证据再交付。
+
+报告分别统计通过、失败、待执行、未验证和不适用。阅读回执仅记录正文接收情况。脚本核对代码结构和测试发现，业务行为与继承契约仍需人工判断。无需额外服务、构建插件或全局命令。
 
 ## 架构概览
 
@@ -189,16 +212,14 @@ flowchart TB
 
 ## 文档
 
-| 主题 | 规范 |
+| 专项 | 详细规范 |
 | --- | --- |
-| 需求分析与领域建模 | [需求与建模](skills/java-ddd-team-covenant/references/requirements-and-modeling.md) |
-| 模块、组件、类命名与对象转换 | [架构与分包](skills/java-ddd-team-covenant/references/architecture-and-packages.md) · [类与转换](skills/java-ddd-team-covenant/references/classes-and-conversions.md) |
-| 编码、设计模式与注释 | [编码与模式](skills/java-ddd-team-covenant/references/coding-and-patterns.md) · [Java 注释](skills/java-ddd-team-covenant/references/java-comments.md) |
-| 数据访问与存储 | [数据库与 MySQL](skills/java-ddd-team-covenant/references/database.md) · [Redis](skills/java-ddd-team-covenant/references/redis.md) · [Elasticsearch](skills/java-ddd-team-covenant/references/elasticsearch.md) |
-| 消息、资源与任务 | [消息](skills/java-ddd-team-covenant/references/messaging.md) · [资源管理](skills/java-ddd-team-covenant/references/resource-management.md) · [调度与协调](skills/java-ddd-team-covenant/references/scheduling-and-coordination.md) |
-| 服务治理与工具库 | [服务治理与集成](skills/java-ddd-team-covenant/references/cloud-and-integrations.md) · [工具库](skills/java-ddd-team-covenant/references/libraries.md) |
-| 一致性、异常、配置与观测 | [一致性与异常](skills/java-ddd-team-covenant/references/consistency-and-errors.md) · [配置与日志](skills/java-ddd-team-covenant/references/configuration-and-logging.md) |
-| 测试与部署 | [验证与交付](skills/java-ddd-team-covenant/references/verification-and-delivery.md) |
+| DDD | [需求与建模](skills/java-ddd-team-covenant/references/requirements-and-modeling.md) · [业务不变量](skills/java-ddd-team-covenant/references/business-invariants.md) · [架构与分包](skills/java-ddd-team-covenant/references/architecture-and-packages.md) · [类与转换](skills/java-ddd-team-covenant/references/classes-and-conversions.md) · [领域逻辑与模式](skills/java-ddd-team-covenant/references/domain-and-patterns.md) · [一致性](skills/java-ddd-team-covenant/references/consistency.md) · [资源字典](skills/java-ddd-team-covenant/references/resource-management.md) |
+| 编码 | [编码](skills/java-coding-conventions/references/coding-standards.md) · [Java 注释](skills/java-coding-conventions/references/java-comments.md) · [异常与错误码](skills/java-coding-conventions/references/exception-handling.md) · [配置](skills/java-coding-conventions/references/configuration.md) · [工具库](skills/java-coding-conventions/references/libraries.md) · [测试](skills/java-coding-conventions/references/testing.md) |
+| 数据 | [持久化与映射](skills/java-data-access/references/persistence.md) · [MySQL](skills/java-data-access/references/mysql.md) · [数据源](skills/java-data-access/references/datasource.md) · [Redis](skills/java-data-access/references/redis.md) · [本地缓存](skills/java-data-access/references/local-cache.md) · [Elasticsearch](skills/java-data-access/references/elasticsearch.md) · [MongoDB](skills/java-data-access/references/mongodb.md) |
+| 消息 | [消息契约](skills/java-messaging/references/messaging.md) · [Kafka](skills/java-messaging/references/kafka.md) · [RabbitMQ](skills/java-messaging/references/rabbitmq.md) · [RocketMQ](skills/java-messaging/references/rocketmq.md) · [Redis Streams](skills/java-messaging/references/redis-streams.md) |
+| 集成 | [外部服务](skills/java-service-integration/references/external-services.md) · [Spring Cloud](skills/java-service-integration/references/spring-cloud.md) · [服务治理](skills/java-service-integration/references/service-governance.md) · [分布式事务](skills/java-service-integration/references/distributed-transaction.md) · [调度](skills/java-service-integration/references/scheduling.md) · [协调](skills/java-service-integration/references/coordination.md) |
+| 运维 | [日志](skills/java-operations/references/logging.md) · [指标与追踪](skills/java-operations/references/observability.md) · [部署](skills/java-operations/references/deployment.md) · [发布](skills/java-operations/references/release.md) |
 
 ## 贡献
 

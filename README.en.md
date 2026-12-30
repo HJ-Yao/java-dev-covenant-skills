@@ -2,91 +2,114 @@
 
 [简体中文](README.md) | **English**
 
-A collection of team conventions for Java backend development. These skills help agents follow consistent rules during requirements analysis, domain modeling, design, implementation, and review, with explicit responsibilities, names, package locations, object conversions, and verification criteria.
-
-Each skill follows the [Agent Skills format](https://agentskills.io/specification), with `SKILL.md` as its entry point and detailed rules in `references`, loaded as needed for the task.
+Six [Agent Skills](https://agentskills.io/specification) for Java backend teams. Start a business feature with `java-ddd-team-covenant` to define the domain model and scope the changes. The agent then reads the relevant specialist rules. For a focused task such as reviewing SQL, diagnosing message acknowledgements or configuring monitoring, use the corresponding skill directly.
 
 [Available Skills](#available-skills) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Documentation](#documentation) · [Contributing](#contributing)
 
 ## Available Skills
 
-| Skill | Scope |
-| --- | --- |
-| [Java DDD Team Covenant](skills/java-ddd-team-covenant/SKILL.md) | Requirements analysis, DDD modeling, development, refactoring, and code review for Java, Maven, and Spring projects |
+| Skill | When to use it | May also need |
+| --- | --- | --- |
+| [`java-ddd-team-covenant`](skills/java-ddd-team-covenant/SKILL.md) | Business requirements, domain modeling, seven-module architecture, class design, conversions, transactions and resource ownership | All five specialties |
+| [`java-coding-conventions`](skills/java-coding-conventions/SKILL.md) | Java conventions, Javadoc, errors, configuration, libraries and testing | None |
+| [`java-data-access`](skills/java-data-access/SKILL.md) | Persistence, SQL, MyBatis, data sources, caches, search and document stores | Coding |
+| [`java-messaging`](skills/java-messaging/SKILL.md) | Message contracts, delivery, acknowledgements, ordering, retries, dead letters and replay | Coding, Data |
+| [`java-service-integration`](skills/java-service-integration/SKILL.md) | External services, RPC, traffic management, distributed transaction systems, scheduling and coordination | Coding, Data, Messaging |
+| [`java-operations`](skills/java-operations/SKILL.md) | Logging, metrics, tracing, deployment, artifact publishing and rollback | Coding |
+
+The last column shows which skills may be needed if the work expands. Each `SKILL.md` lists the conditions for loading its own `references/` and any additional skills. A standalone specialist follows the target project's existing architecture.
 
 ## Quick Start
 
-Copy the complete `skills/java-ddd-team-covenant` directory, including `SKILL.md`, `references`, and `LICENSE`. For team use, install it in the project directory.
+For team use, install all six directories together. For a focused task, copy just the relevant directory with its `SKILL.md`, `references/`, `scripts/` and `LICENSE` intact.
 
-| Tool | Project location | Personal location | Explicit invocation |
+The bundled scripts use JDK 17+ directly. Each skill can read selected rule sections offline. The DDD and coding skills also check module boundaries, Java declarations and test reports. No extra CLI or build plugin is required. If scripts cannot run, the agent reads the same sections and reports any unverified checks.
+
+| Tool | Project directory | Personal directory | Invocation example |
 | --- | --- | --- | --- |
-| Codex | `<project>/.agents/skills/java-ddd-team-covenant` | `~/.agents/skills/java-ddd-team-covenant` | `$java-ddd-team-covenant` |
-| Claude Code | `<project>/.claude/skills/java-ddd-team-covenant` | `~/.claude/skills/java-ddd-team-covenant` | `/java-ddd-team-covenant` |
-
-See the [Codex documentation](https://learn.chatgpt.com/docs/build-skills) and [Claude Code documentation](https://code.claude.com/docs/en/skills) for installation locations and invocation. To update, back up the old installation outside the installation directory, then copy the complete new directory and reload the skill.
+| [Codex](https://learn.chatgpt.com/docs/build-skills) | `<project>/.agents/skills/` | `~/.agents/skills/` | `$java-ddd-team-covenant` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `<project>/.claude/skills/` | `~/.claude/skills/` | `/java-data-access` |
 
 ```shell
 git clone --branch main https://github.com/HJ-Yao/java-dev-covenant-skills.git
 cd java-dev-covenant-skills
 ```
 
-<details>
-<summary>Windows / PowerShell installation</summary>
+Run the commands below from the repository root. Replace the project path with an existing directory. For Claude Code, change `.agents` to `.claude`. For a personal installation, use your home directory as the project root.
 
-Open PowerShell at the repository root. Replace the target path with an existing Java project and choose the directory for your tool.
+<details>
+<summary>Windows / PowerShell</summary>
+
+To install data access alone, replace the `$skills` assignment with `$skills = @(Get-Item -LiteralPath './skills/java-data-access' -ErrorAction Stop)`.
 
 ```powershell
-$skillSource = (Resolve-Path -LiteralPath './skills/java-ddd-team-covenant').Path
-$projectRoot = (Resolve-Path -LiteralPath 'C:\path\to\your-java-project').Path
+& {
+    $projectRoot = (Resolve-Path -LiteralPath 'C:\path\to\your-java-project' -ErrorAction Stop).Path
+    $toolDirectory = '.agents'
+    $skillParent = Join-Path $projectRoot "$toolDirectory/skills"
+    $skills = @(Get-ChildItem -LiteralPath './skills' -Directory -Filter 'java-*' -ErrorAction Stop)
 
-# Use .agents for Codex or .claude for Claude Code.
-$toolDirectory = '.agents'
-$skillParent = Join-Path $projectRoot "$toolDirectory/skills"
-$skillTarget = Join-Path $skillParent 'java-ddd-team-covenant'
-
-if (Test-Path -LiteralPath $skillTarget) {
-    throw 'The target already exists. Back it up and move it outside the installation directory before installing.'
+    foreach ($skill in $skills) {
+        if (Test-Path -LiteralPath (Join-Path $skillParent $skill.Name)) {
+            throw "Already installed: $($skill.Name)"
+        }
+    }
+    New-Item -ItemType Directory -Path $skillParent -Force -ErrorAction Stop | Out-Null
+    foreach ($skill in $skills) {
+        Copy-Item -LiteralPath $skill.FullName -Destination $skillParent -Recurse -ErrorAction Stop
+    }
 }
-New-Item -ItemType Directory -Path $skillParent -Force | Out-Null
-Copy-Item -LiteralPath $skillSource -Destination $skillTarget -Recurse
 ```
-
-For Claude Code, set `$toolDirectory` to `.claude`. For a personal installation, set `$projectRoot` to your user directory.
 
 </details>
 
 <details>
-<summary>macOS / Linux installation</summary>
+<summary>macOS / Linux / Bash</summary>
 
-Run these commands at the repository root and replace the target path with your project. Use `.claude` for Claude Code.
+To install data access alone, replace `skills=(skills/java-*)` with `skills=(skills/java-data-access)`.
 
 ```bash
-skill_source="$(pwd)/skills/java-ddd-team-covenant"
-target_project="/absolute/path/to/java-project"
-tool_directory=".agents"
-skill_parent="$target_project/$tool_directory/skills"
-skill_target="$skill_parent/java-ddd-team-covenant"
-
-test -d "$skill_source" || exit 1
-test -d "$target_project" || exit 1
-test ! -e "$skill_target" || exit 1
-mkdir -p "$skill_parent"
-cp -R "$skill_source" "$skill_target"
+(
+  set -eu
+  project_root="/absolute/path/to/your-java-project"
+  tool_directory=".agents"
+  skill_parent="$project_root/$tool_directory/skills"
+  skills=(skills/java-*)
+  test -d "$project_root"
+  for skill in "${skills[@]}"; do
+    test -f "$skill/SKILL.md"
+    target="$skill_parent/${skill##*/}"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+      printf 'Already installed: %s\n' "$target" >&2
+      exit 1
+    fi
+  done
+  mkdir -p "$skill_parent"
+  cp -R "${skills[@]}" "$skill_parent/"
+)
 ```
-
-For a personal installation, set `target_project` to `$HOME`.
 
 </details>
 
-After installation, invoke the skill in your target project and describe the task. For example, in Codex:
+**Upgrading from the previous version** requires backing up existing directories outside the tool's search paths, copying the new directories from the same revision and reloading the skills. Users of the former standalone DDD package need all six for the same coverage. The commands stop if a selected directory already exists.
+
+### Example
 
 ```text
-$java-ddd-team-covenant
-Analyze and implement the following requirement according to the conventions:
-<requirement description>
+$java-ddd-team-covenant Design and implement order creation. Save orders in MySQL and reliably notify downstream services via Kafka.
 ```
 
-For planning or review only, state that scope explicitly in your request.
+DDD establishes aggregate and transaction boundaries. Coding, Data and Messaging cover the Java implementation, persistence and delivery. Modeling the aggregate and business rules alone needs only DDD. For an SQL index review, invoke `$java-data-access` directly.
+
+A project-wide refactor starts with a review of the existing modules and capabilities. Name a module or call path to narrow the scope. Each skill selects rules by the affected objects, operations and impact. The agent reads the relevant sections in full for each batch, checks the actual changes against the initial scope and reports evidence and outstanding issues.
+
+Each entry point tells the agent when to locate and read other installed skills. If a required skill is missing, the agent lists what is missing, why it is needed and which steps are blocked, then continues independent work. Install and reload the missing skills or explicitly authorize using existing project conventions.
+
+### Rule selection and verification
+
+The entry skill builds one temporary plan from confirmed facts and applies the prerequisites declared beside each section. Inventory hints require confirmation. Each phase returns only unread sections. If the source or scope changes, the agent reassesses the plan and records fresh evidence before reporting.
+
+The report distinguishes passed, failed, pending, unverified and inapplicable checks. Acknowledging a page records receipt only. Automated checks cover structure and test discovery. The agent still checks business behavior and inherited contracts. No additional service, build plugin or global command is required.
 
 ## Architecture
 
@@ -191,16 +214,14 @@ Inbound wiring belongs to the corresponding protocol package in `trigger`; infra
 
 The skill instructions and detailed references are currently written in Chinese.
 
-| Topic | References |
+| Skill | Rule references |
 | --- | --- |
-| Requirements analysis and domain modeling | [Requirements and Modeling](skills/java-ddd-team-covenant/references/requirements-and-modeling.md) |
-| Modules, components, class naming, and object conversions | [Architecture and Packages](skills/java-ddd-team-covenant/references/architecture-and-packages.md) · [Classes and Conversions](skills/java-ddd-team-covenant/references/classes-and-conversions.md) |
-| Coding, design patterns, and comments | [Coding and Patterns](skills/java-ddd-team-covenant/references/coding-and-patterns.md) · [Java Comments](skills/java-ddd-team-covenant/references/java-comments.md) |
-| Data access and storage | [Database and MySQL](skills/java-ddd-team-covenant/references/database.md) · [Redis](skills/java-ddd-team-covenant/references/redis.md) · [Elasticsearch](skills/java-ddd-team-covenant/references/elasticsearch.md) |
-| Messaging, resources, and jobs | [Messaging](skills/java-ddd-team-covenant/references/messaging.md) · [Resource Management](skills/java-ddd-team-covenant/references/resource-management.md) · [Scheduling and Coordination](skills/java-ddd-team-covenant/references/scheduling-and-coordination.md) |
-| Service governance and libraries | [Service Governance and Integrations](skills/java-ddd-team-covenant/references/cloud-and-integrations.md) · [Libraries](skills/java-ddd-team-covenant/references/libraries.md) |
-| Consistency, errors, configuration, and observability | [Consistency and Errors](skills/java-ddd-team-covenant/references/consistency-and-errors.md) · [Configuration and Logging](skills/java-ddd-team-covenant/references/configuration-and-logging.md) |
-| Testing and deployment | [Verification and Delivery](skills/java-ddd-team-covenant/references/verification-and-delivery.md) |
+| DDD | [Modeling](skills/java-ddd-team-covenant/references/requirements-and-modeling.md) · [Behavioral invariants](skills/java-ddd-team-covenant/references/business-invariants.md) · [Architecture](skills/java-ddd-team-covenant/references/architecture-and-packages.md) · [Types and conversions](skills/java-ddd-team-covenant/references/classes-and-conversions.md) · [Domain logic and patterns](skills/java-ddd-team-covenant/references/domain-and-patterns.md) · [Consistency](skills/java-ddd-team-covenant/references/consistency.md) · [Resource dictionary](skills/java-ddd-team-covenant/references/resource-management.md) |
+| Coding | [Coding standards](skills/java-coding-conventions/references/coding-standards.md) · [Javadoc](skills/java-coding-conventions/references/java-comments.md) · [Errors](skills/java-coding-conventions/references/exception-handling.md) · [Configuration](skills/java-coding-conventions/references/configuration.md) · [Libraries](skills/java-coding-conventions/references/libraries.md) · [Testing](skills/java-coding-conventions/references/testing.md) |
+| Data | [Persistence](skills/java-data-access/references/persistence.md) · [MySQL](skills/java-data-access/references/mysql.md) · [Data sources](skills/java-data-access/references/datasource.md) · [Redis](skills/java-data-access/references/redis.md) · [Local cache](skills/java-data-access/references/local-cache.md) · [Elasticsearch](skills/java-data-access/references/elasticsearch.md) · [MongoDB](skills/java-data-access/references/mongodb.md) |
+| Messaging | [Messaging contracts](skills/java-messaging/references/messaging.md) · [Kafka](skills/java-messaging/references/kafka.md) · [RabbitMQ](skills/java-messaging/references/rabbitmq.md) · [RocketMQ](skills/java-messaging/references/rocketmq.md) · [Redis Streams](skills/java-messaging/references/redis-streams.md) |
+| Integration | [External services](skills/java-service-integration/references/external-services.md) · [Spring Cloud](skills/java-service-integration/references/spring-cloud.md) · [Traffic management](skills/java-service-integration/references/service-governance.md) · [Distributed transactions](skills/java-service-integration/references/distributed-transaction.md) · [Scheduling](skills/java-service-integration/references/scheduling.md) · [Coordination](skills/java-service-integration/references/coordination.md) |
+| Operations | [Logging](skills/java-operations/references/logging.md) · [Observability](skills/java-operations/references/observability.md) · [Deployment](skills/java-operations/references/deployment.md) · [Releases](skills/java-operations/references/release.md) |
 
 ## Contributing
 
