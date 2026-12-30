@@ -1,10 +1,11 @@
 # Redis 接入与缓存
 
 ## REDIS-001：Redis 接入与缓存
+<!-- rule id=REDIS-001 phase=design on=redis,redis-connection -->
 
-**执行**：infrastructure.config 装配客户端及连接生命周期，infrastructure.component.redis 承担实际需要的通用技术操作，业务缓存与存储适配归对应 adapter；普通 key/value、Hash key/value 的序列化明确一致。
+**执行**：统一装配客户端和管理连接生命周期。业务缓存与存储适配使用受管客户端，按普通 key/value、Hash key/value 分别明确读写双方的序列化规则。
 
-Key 前缀和生命周期登记执行[中心资源字典](resource-management.md#res-001中心资源字典)，需要动态生成的完整 Key 由 `infrastructure.component.redis.key.<Context>RedisKeyBuilder` 生成，同一业务的不同 Key 使用具名方法，不按每个 Key 建类；完全由外部配置提供的固定 Key 直接复用既有绑定。生成器与写入 TTL 的分工执行 [RES-003](resource-management.md#res-003生成器与配置来源)。
+新增或调整 Key 时，核对项目资源字典、命名来源和生命周期。动态 Key 用对应的具名生成方法，固定 Key 来自配置时直接复用绑定。写入和续期使用同一 TTL 策略，不由名称生成器决定有效期。
 
 | 用途 | 必须确定 |
 | --- | --- |
@@ -18,7 +19,10 @@ Key 前缀和生命周期登记执行[中心资源字典](resource-management.md
 
 缓存击穿、穿透与并发回源按项目负载设计，不能靠无限重试或无界本地 Map。缓存值需要有界结构和兼容版本，禁止任意 Java 对象反序列化。
 
+**验证**：用实际客户端和存储格式核对读写双方的类型、Key、有效期、命中与未命中结果，确认权限和缓存故障处理符合对应契约。
+
 ## REDIS-002：原子操作和故障
+<!-- rule id=REDIS-002 phase=code on=streams+first,streams+capacity,redis-write,redis-connection,redis-recovery needs=REDIS-001 -->
 
 多命令需要原子时，选择匹配语义的原子指令、事务或脚本；验证 Cluster 槽位约束。Redis 原子性不延伸到数据库或外部服务。
 
@@ -26,6 +30,6 @@ Key 前缀和生命周期登记执行[中心资源字典](resource-management.md
 
 按用途定义故障出口：可回源缓存在有容量保护时回源；必须权威核验的权限、额度等按契约拒绝或进入明确降级，不一律 catch 后返回空或 true。
 
-检查热点、大 Key、内存上限、淘汰策略、持久化和复制对业务的影响。Streams 接入同时执行[消息契约](messaging.md#msg-001入口与类型)和[Streams 接入规则](messaging.md#stream-001接入与数据职责)，不能将缓存可丢语义套给消息。
+检查热点、大 Key、内存上限、淘汰策略、持久化和复制对业务的影响。与 Streams 共用 Redis 时，还要确认连接、容量与数据保留设置满足消息恢复窗口，不能把缓存可丢语义套给消息。
 
 **验证**：超时、连接不可用、键过期、并发写、数据库提交后缓存更新失败、序列化升级及恢复。

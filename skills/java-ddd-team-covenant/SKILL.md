@@ -2,57 +2,57 @@
 name: java-ddd-team-covenant
 license: MIT
 description: >-
-  为采用 Java、Maven、Spring 和 DDD 七模块架构的团队执行需求分析、领域建模、
-  技术设计、编码审查及交付验证。用于新需求、业务规则变更、中间件接入和相关重构，
-  明确模块依赖、类的新增命名、对象转换、设计模式、分布式一致性、配置和日志。
+  为 Java、Maven、Spring 项目做 DDD 需求建模、七模块设计、业务开发、重构和架构审查。
+  负责模型、包、类、对象转换、事务和协作边界。业务任务从这里开始，按实际改动选择专项 Skill。
 ---
 
 # Java DDD 团队开发规范
 
-## 使用范围
+负责业务边界、七模块、类型及事务设计。专项负责具体实现与验证。指定局部目标时只跟踪其影响。单纯建模或分层审查不展开技术实现。
 
-按任务匹配下表各行。链接指向规则标题时，读取该标题至下一个同级标题；涉及多个操作时合并所需章节。仅审核时输出问题和位置。用户明确要求优先；存量工程先查项目决策及受影响的调用链，普通需求不触发全量迁移，授权重构按明确范围执行本规范。规则条件成立时执行；缺少会改变业务结果的条件时向使用者确认。
+技术设计前列出范围、差异、拟使用的 Skill 及每批验收目标。全量任务按实际职责审查模型、入口、用例、适配、配置、测试和交付，逐批记录证据，完成所有批次才可报告全量通过。先核实事实和推断，冲突以用户要求和已确认决策为准。无法判断且会改变业务或兼容性时，说明进展、分歧和影响后询问，继续其余工作。业务入口经 case（Java 包 `usecase`）调用领域行为。部署、推送须有相应授权。
 
-## 执行流程
+## 执行顺序
 
-1. 分析需求。明确目标、输入来源、拒绝条件和验收场景。
-2. 建模。新业务、功能或业务重构先执行事件风暴与四色建模，确定上下文、不变量、状态迁移和协作；不由需求名词直接生成类。
-3. 设计。按职责列出新增、修改、复用的类型、包路径、依赖和验证方式。重构还需列出保留、替换、合并与删除的能力。仅增加展示字段时沿原查询链路修改。
-4. 编码。业务入口经过 case（Java 包 `usecase`），由领域模型维护业务规则。仓储实现隔离业务输入与 DAO 入参。新增或修改的手写 Java 声明按注释专题写 Javadoc，并执行参数排版、接口命名及实际异常响应检查。
-5. 验证。运行能覆盖本次变更的检查，核对真实中间结果、失败后状态和恢复行为；记录当前源码对应的结果和未验证项，不沿用旧的通过结论。
-6. 交付。涉及发布时确认兼容顺序、观测与回滚方式。部署和推送遵循当前授权。
+根入口负责一次规划。读完所有命中的 `SKILL.md`，专项共用根会话，不另起计划。按**对象、操作、影响**选择事实，含新增、修改、删除、复用和存量审查。只阅读背景不触发改造。仅审查时不修改项目。
 
-## 专题读取
+1. 从项目根用 JDK 17+ 运行 `java "-Dfile.encoding=UTF-8" "<入口目录>/scripts/Rules.java" plan --facts "逗号分隔的事实"`。只激活已确认事实对应的专项，不确定的事实用 `--list` 核对。先比对用户要求、项目决策、模块、调用链和返回的候选。候选仅作线索，依赖存在不等于使用。后续操作沿用根入口脚本，加 `--session "<SESSION 路径>"`，串行执行。`plan --facts ...` 增量补充确认的事实，`--details` 看来源。
+2. 用 `read` 依次取分析、模型、设计、编码、验证、部署中的命中项。按宿主可显示的字符数用 `--limit` 控制每页预算，默认 4800，单条正文不拆。当前页正文完整进入上下文后，下一次 `read --ack 回执` 确认并取下页。`NEXT record` 后用 `read --ack 回执` 确认末页。回执表示已读，不表示通过。截断时不确认，重读本页。只在当前阶段齐全后实施该批。压缩后用 `read --again ID` 恢复。检索、摘要、转存不能替代正文。
+3. 源码先查签名和调用方，再读相关方法、契约和上下文。复用未变化的内容与证据，长日志只取汇总和异常。范围变化或交付前执行 `plan --session "<路径>"`，核对真实差异、未跟踪和删除文件、受影响的调用方。补事实和漏读项，快照或计划变化会清空验收状态，保留已确认且内容相同的正文。复用有依据的未受影响证据，重验受影响项，最后集中记录。
 
-| 触发条件 | 必须读取 |
+## 本地规则
+
+未限定范围的重构用 `full,refactor`，审查全部模块及实际能力，按业务链路分批实施。局部用 `feature`、`defect`、`display`、`refactor`、`design` 或 `implementation`，契约变化加 `contract`。复核身份和读写范围用 `identity,access,read,write` 中实际项。需求或规则变化加 `business`，事件风暴、四色建模用 `model`。有时序、状态、不变量、外部效果时加 `ordered,state,invariant,side-effect` 中实际项。
+- 模块职责 `modules`，分包 `packages`，按涉及模块补 `app,api,trigger,usecase,domain,infra,types`。入口 `entry`，映射 `mapping`，查询 `query`。技术机制 `technical`，存量 `legacy`，拆类 `split`，适配 `adapter`，公共组件 `component`，资源定义或变更 `resource`。复用未改资源不重做登记。
+- 领域行为 `behavior`，模式 `pattern,strategy,observer,singleton,dynamic`。事务 `transaction`，可靠通知 `delivery`，Outbox 落库与投递 `outbox`，按需补 `producer,sql`。重复、未知结果、锁、重试、补偿、并发分别用 `replay,unknown,lock,retry,compensation,concurrent`。
+- 还要声明专项事实。手写源码 `java`，测试 `tests`，对外 HTTP 入口 `http`，外部访问 `external-service`，日志 `logging`。不能只给任务类别。实际使用的技术按下表条件合并专项，普通 HTTP 服务端不等于调用外部服务。
+
+[architecture-and-packages](references/architecture-and-packages.md) · [business-invariants](references/business-invariants.md) · [classes-and-conversions](references/classes-and-conversions.md) · [consistency](references/consistency.md) · [domain-and-patterns](references/domain-and-patterns.md) · [requirements-and-modeling](references/requirements-and-modeling.md) · [resource-management](references/resource-management.md)
+
+## 按需加载其他 Skill
+
+| 目标 Skill | 加载条件 |
 | --- | --- |
-| 新业务、功能开发、业务重构或验收条件变更 | [需求与建模](references/requirements-and-modeling.md) |
-| 新建项目，修改模块、包、接口或依赖 | [架构与分包](references/architecture-and-packages.md) |
-| 新增/调整 component、技术辅助类或技术模型 | [组件边界](references/architecture-and-packages.md#arch-006组件与资源边界)、[技术命名](references/architecture-and-packages.md#arch-007技术类型命名)、[类与包创建](references/architecture-and-packages.md#arch-008技术类与包的创建) |
-| 中间件、存储或观测系统首次接入与替换 | [接入落点](references/architecture-and-packages.md#arch-009中间件与观测落点)，再按下表读取所用操作专题；仅接入 SDK 不自动新增组件 |
-| 新增类、字段或修改输入输出、查询和转换 | [类与转换](references/classes-and-conversions.md) |
-| 编写业务逻辑、条件分支、枚举或设计模式 | [编码与模式](references/coding-and-patterns.md) |
-| 反射/插件能力的注册、参数描述或绑定执行 | [注册契约](references/coding-and-patterns.md#可执行能力注册)；失败处理加读 [DIST-001](references/consistency-and-errors.md#dist-001幂等与结果不确定) |
-| 编写或修改 Java 类型、字段、构造器、方法、枚举或注释 | [Java 注释](references/java-comments.md)、[声明与排版](references/coding-and-patterns.md#code-004声明与参数排版)、[命名与接口](references/classes-and-conversions.md#cls-002命名与接口) |
-| 写入、事务、幂等、并发、重试、错误码或异常响应变更 | [一致性与异常](references/consistency-and-errors.md) |
-| 配置装配、属性绑定、YML、XML、日志、指标或追踪变更 | [配置与日志](references/configuration-and-logging.md) |
-| 测试、审查、交付、部署或 Maven 制品发布 | [验证与交付](references/verification-and-delivery.md) |
-| 仓储或 DAO 方法、SQL 入参、查询结果 | [DB-002](references/database.md#db-002仓储与-sql)、[DB-004](references/database.md#db-004dao-参数隔离)、[DB-005](references/database.md#db-005返回类型与联表读取) |
-| MySQL 建表或改表 | [MYSQL-001](references/database.md#mysql-001字段与基础列)、[MYSQL-002](references/database.md#mysql-002类型与表设计)、[MYSQL-003](references/database.md#mysql-003索引与关联上限)、[MYSQL-004](references/database.md#mysql-004版本与条件写入) |
-| MySQL 联表分页 | [DB-004](references/database.md#db-004dao-参数隔离)、[DB-005](references/database.md#db-005返回类型与联表读取)、[MYSQL-003](references/database.md#mysql-003索引与关联上限)、[MYSQL-005](references/database.md#mysql-005sql-与数量边界)、[MYSQL-006](references/database.md#mysql-006xml-与结果映射) |
-| 编写 MySQL 查询、插入、更新或删除语句 | [SQL 与数量边界](references/database.md#mysql-005sql-与数量边界)；修改 MyBatis 字段映射时加读 [MYSQL-006](references/database.md#mysql-006xml-与结果映射) |
-| MySQL 条件更新或快照冲突 | [MYSQL-004](references/database.md#mysql-004版本与条件写入)、[TX-001](references/consistency-and-errors.md#tx-001事务归属) |
-| 数据源、分片或读写路由 | [DB-001](references/database.md#db-001数据库接入与路由)；涉及事务加读 [TX-001](references/consistency-and-errors.md#tx-001事务归属) |
-| 结构或数据迁移 | [DB-003](references/database.md#db-003迁移)；MySQL 加读 [MYSQL-007](references/database.md#mysql-007验证与迁移) |
-| Redis 连接、缓存、原子操作或故障 | [连接与缓存](references/redis.md#redis-001redis-接入与缓存)；连接配置加读 [CFG-001](references/configuration-and-logging.md#cfg-001配置类与参数)；原子操作和故障读 [REDIS-002](references/redis.md#redis-002原子操作和故障) |
-| 新增或修改 Key 前缀、MQ 资源、索引、集合或节点路径及其生命周期 | [中间件资源管理](references/resource-management.md) |
-| Elasticsearch 查询、索引或同步 | [Elasticsearch](references/elasticsearch.md) |
-| 消息发布、消费或协议变更 | 按[消息目录](references/messaging.md#目录)选择公共规则和所用中间件的同类操作。首次接入读取公共规则及该中间件全部章节 |
-| 可靠通知或事务消息 | [MSG-003](references/messaging.md#msg-003生产与可靠投递)、[TX-001](references/consistency-and-errors.md#tx-001事务归属)；RocketMQ 事务消息加读 [ROCKET-004](references/messaging.md#rocket-004事务消息) |
-| 消费失败、重试或接管 | [MSG-004](references/messaging.md#msg-004消费和确认)、[MSG-005](references/messaging.md#msg-005重试顺序与恢复)，再按组件选 [Kafka offset](references/messaging.md#kafka-003offset异常和事务)、[RabbitMQ ACK](references/messaging.md#rabbit-003消费ack-与重试)、[RocketMQ 重试](references/messaging.md#rocket-003消费顺序和重试) 或 [Streams 确认](references/messaging.md#stream-002消费和确认)与[接管](references/messaging.md#stream-003pending接管和终止) |
-| 首次接入 Redis Streams | 消息公共规则、[STREAM-001 至 STREAM-005](references/messaging.md#stream-001接入与数据职责)，加读 [REDIS-001](references/redis.md#redis-001redis-接入与缓存)、[REDIS-002](references/redis.md#redis-002原子操作和故障) |
-| XXL-JOB、ZooKeeper 或调度协调 | [调度与协调](references/scheduling-and-coordination.md) |
-| Spring Cloud Alibaba、服务治理、RPC 或第三方服务 | [服务治理与集成](references/cloud-and-integrations.md) |
-| Guava、Commons、JSON、MapStruct、Lombok 或本地缓存 | [工具库](references/libraries.md) |
+| `java-coding-conventions` | 手写 Java、测试、异常契约、Spring 装配、YML、XML 或工具库 |
+| `java-data-access` | 持久化、数据源、迁移、缓存、检索或文档存储，含 Redis Streams 首次接入或更改连接、持久化、淘汰、容量策略。仅识别仓储契约或检查 XACK 不触发 |
+| `java-messaging` | 消息协议、投递、消费、确认、重试、死信、重放。仅识别领域事实不触发 |
+| `java-service-integration` | 外部 HTTP、RPC、SDK、注册配置中心、服务治理、分布式事务组件、调度或协调。仅提供本服务 HTTP 接口或使用存储与消息自带客户端不触发 |
+| `java-operations` | 日志、脱敏、上下文传播、指标、追踪、监控、部署或发布 |
 
-接入中间件时，在项目技术基线中记录兼容版本、配置归属、资源生命周期、超时与容量、成功与失败条件、恢复措施、指标及验证方式。
+从可用清单按完整名称定位。非同级安装用 `plan --with "专项目录"` 指定，多项用系统路径分隔符。缺失时列出名称、用途和受阻步骤，提示复制对应完整目录并重新加载。继续独立部分，不自行安装。只审查既有契约的调用不触发对端实现检查。
+
+## 自动检查
+
+使用本 Skill 的 Java 命令，将脚本名及参数换为下表内容，项目根目录用绝对路径。全量重构在改动前建立基线，改后复查。局部任务只处理授权范围，纯设计不执行源码检查。
+
+| 对象 | 脚本及参数 | 复核 |
+| --- | --- | --- |
+| 七模块结构、装配位置、模块依赖、适配器或组件边界，含全量重构 | `CheckArchitecture.java <项目根>` | Maven 有效依赖、源码分层、技术职责及运行时装配。涉及 Java 和测试时还要执行编码专项检查 |
+
+按 `NEXT` 续查全部结果。退出码 0 仅表示已检项无发现，1 有违规，2 执行失败，3 仅有待核实项。即使有违规也要处理 `REVIEW`，用源代码、项目契约或测试逐项判定。脚本不可用、解析不全或项目结构不适用时改按对应正文核对，列明检查缺口。自动检查不能替代项目构建和行为验收。
+
+## 验收与交付
+
+使用根会话，按相同证据分组执行 `record --ids "ID,ID" --status PASSED --via semantic,检查项 --evidence "位置、命令和结论"`。可用 `"@阶段名"` 表示整阶段，仅限证据确实覆盖全组。按计划的 via 逐项验证，`semantic` 代表人工语义审查。缺证用 `UNVERIFIED`，违规用 `FAILED`，不适用用 `NOT_APPLICABLE` 并给依据。多组共用 `record --batch "<会话目录中的 UTF-8 文件>"`，每行以空格分隔 `ID列表 状态 via列表 证据`，最后一列可含空格。复验覆盖旧结论加 `--replace`。
+交付前执行 `report --session "<路径>"`。合并报告一次，列实际范围、已读 Skill 与规则组、五种状态数量、关键证据和缺口。未读、待执行、失败、缺失或未验证均不得声称全部通过。会话记录仅在临时目录。
+无 JDK 或无法运行脚本时按规则旁的 `on` 和 `needs` 手工取同一正文，在会话内记录结果，明确自动检查未运行。逗号表示任一，`+` 表示同时，`*` 表示该 Skill 必选。正文不可读则暂停对应步骤。

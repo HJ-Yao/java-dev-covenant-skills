@@ -49,10 +49,15 @@ Use a `docs/`, `fix/`, `feat/`, or `refactor/` branch prefix appropriate to the 
 - When adding a skill, include a complete `SKILL.md`, required references, and a license, and add an entry to the README.
 - Use UTF-8, LF line endings, and a final newline for Markdown. Check relative links, heading anchors, tables, code blocks, and architecture diagram rendering.
 
+Edit the shared reader in `scripts/Rules.java` and shared routing in `scripts/routes.properties` and run `java scripts/SyncScripts.java --sync` from the repository root with JDK 17+. Include the distributed copies in the same PR. When changing a check, update its rule and settings together. Verify a passing case, a violation and an ambiguous case.
+
+Keep metadata next to the Markdown section. Give each unit a stable `id`, a `phase` and an `on` expression. Commas mean any alternative, `+` means all facts in the alternative, and `*` applies whenever its owner is active. List local prerequisites in `needs` and automated evidence in `check`. Every unit requires semantic review. Verify positive, negative and stale-evidence cases with `plan`, `read`, `record` and `report`. Use `--check` on each installed planner to validate the graph.
+
 Before committing, run:
 
 ```shell
 git diff --check
+java scripts/SyncScripts.java --check
 ```
 
 For wording or formatting changes, checking content, links, and rendering is sufficient. For rule changes that affect agent decisions or generated output, also use a minimal task to verify behavior before and after the change. Include the task, results, and versions in the PR. If generated code is involved, record the compilation or tests actually run. Explain any verification you could not complete.
