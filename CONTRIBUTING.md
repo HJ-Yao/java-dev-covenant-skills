@@ -49,15 +49,15 @@ git switch -c docs/clarify-rule origin/main
 - 新增 skill 时，提供完整的 `SKILL.md`、所需参考文件和许可证，并在 README 中增加入口。
 - Markdown 使用 UTF-8、LF 换行和末尾换行；检查相对链接、标题锚点、表格、代码块及架构图的渲染。
 
-公共脚本与路由只改根目录的 `scripts/Rules.java` 和 `scripts/routes.properties`，用 JDK 17+ 在仓库根目录运行 `java scripts/SyncScripts.java --sync`，将各 Skill 副本一并纳入 PR。调整检查项时同步正文和脚本参数，验证通过、违规和待确认场景。
+公共脚本与路由只改根目录的 `scripts/rules.py` 和 `scripts/routes.properties`，用 Python 3.9+ 在仓库根目录运行 `python scripts/sync_scripts.py --sync`，将各 Skill 副本一并纳入 PR。调整检查项时同步正文和脚本参数，验证通过、违规和待确认场景。
 
-元数据跟随 Markdown 正文。`id` 稳定且唯一，`phase` 指定阶段，`on` 用逗号表示任一、`+` 表示同时、`*` 表示该专项必选。`needs` 只引用本专项同阶段或更早的前置规则，`check` 指定自动检查证据，所有规则都要语义复核。用各目录的 `Rules.java --check` 校验依赖，结合 `plan`、`read`、`record`、`report` 验证命中、不命中和证据过期。
+元数据跟随 Markdown 正文。`id` 稳定且唯一，`phase` 指定阶段，`on` 用逗号表示任一、`+` 表示同时、`*` 表示该专项必选。`needs` 只引用本专项同阶段或更早的前置规则，`check` 指定自动检查证据，所有规则都要语义复核。用各目录的 `rules.py --check` 校验依赖，结合 `plan`、`read`、`record`、`report` 验证命中、不命中和证据过期。
 
 提交前运行：
 
 ```shell
 git diff --check
-java scripts/SyncScripts.java --check
+python scripts/sync_scripts.py --check
 ```
 
 纯文字或排版修改检查内容、链接和渲染即可。会改变 Agent 决策或生成结果的规则修改，还应使用最小任务验证修改前后的行为，在 PR 中提供任务、结果及使用版本；涉及生成代码时记录实际执行的编译或测试。无法完成的验证需说明原因。

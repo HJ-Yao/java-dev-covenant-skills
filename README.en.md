@@ -23,7 +23,7 @@ The last column shows which skills may be needed if the work expands. Each `SKIL
 
 For team use, install all six directories together. For a focused task, copy just the relevant directory with its `SKILL.md`, `references/`, `scripts/` and `LICENSE` intact.
 
-The bundled scripts use JDK 17+ directly. Each skill can read selected rule sections offline. The DDD and coding skills also check module boundaries, Java declarations and test reports. No extra CLI or build plugin is required. If scripts cannot run, the agent reads the same sections and reports any unverified checks.
+The bundled scripts use Python 3.9+ and its standard library. Each skill can read selected rule sections offline. The DDD and coding skills also check module boundaries, Java declarations and test reports. No extra CLI or build plugin is required. The checks index source text and do not resolve Java types or the full effective Maven model. Verify those contracts with the project build. If scripts cannot run, the agent reads the same sections and reports unverified checks.
 
 | Tool | Project directory | Personal directory | Invocation example |
 | --- | --- | --- | --- |
